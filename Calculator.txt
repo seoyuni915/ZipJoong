@@ -1,0 +1,231 @@
+import 'package:flutter/material.dart';
+
+void main() {
+  runApp(const CalculatorApp());
+}
+
+class CalculatorApp extends StatelessWidget {
+  const CalculatorApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: 'Simple Calculator',
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(seedColor: Colors.blueGrey),
+        useMaterial3: true,
+      ),
+      home: const CalculatorHome(),
+      debugShowCheckedModeBanner: false,
+    );
+  }
+}
+
+class CalculatorHome extends StatefulWidget {
+  const CalculatorHome({super.key});
+
+  @override
+  State<CalculatorHome> createState() => _CalculatorHomeState();
+}
+
+class _CalculatorHomeState extends State<CalculatorHome> {
+  String _output = "0"; // 화면에 표시될 텍스트
+  String _currentInput = ""; // 현재 입력 중인 숫자
+  double _num1 = 0; // 첫 번째 피연산자
+  double _num2 = 0; // 두 번째 피연산자
+  String _operand = ""; // 연산자 (+, -, X, ÷)
+
+  // 버튼 클릭 시 실행될 로직
+  void _buttonPressed(String buttonText) {
+    setState(() {
+      if (buttonText == "C") {
+        // [C] 전체 초기화
+        _output = "0";
+        _currentInput = "";
+        _num1 = 0;
+        _num2 = 0;
+        _operand = "";
+      } else if (buttonText == "CE") {
+        // [CE] 현재 입력만 초기화 (이전 연산 기록은 유지)
+        _output = "0";
+        _currentInput = "";
+      } else if (buttonText == "⌫") {
+        // [⌫] 백스페이스 (한 글자 지우기)
+        if (_currentInput.isNotEmpty) {
+          _currentInput = _currentInput.substring(0, _currentInput.length - 1);
+          _output = _currentInput.isEmpty ? "0" : _currentInput;
+        } else if (_output != "0" && _output != "Error") {
+          // 계산 결과 상태에서 백스페이스를 누를 경우
+          _output = _output.substring(0, _output.length - 1);
+          if (_output.isEmpty || _output == "-") {
+            _output = "0";
+          }
+          _currentInput = _output == "0" ? "" : _output;
+        }
+      } else if (buttonText == "+" ||
+          buttonText == "-" ||
+          buttonText == "X" ||
+          buttonText == "÷") {
+        // 연산자 기호를 눌렀을 때
+        if (_output != "Error") {
+          _num1 = double.tryParse(_output) ?? 0;
+          _operand = buttonText;
+          _currentInput = "";
+        }
+      } else if (buttonText == "=") {
+        // [=] 계산 실행
+        if (_operand.isNotEmpty) {
+          _num2 = double.tryParse(_output) ?? 0;
+
+          if (_operand == "+") _output = (_num1 + _num2).toString();
+          if (_operand == "-") _output = (_num1 - _num2).toString();
+          if (_operand == "X") _output = (_num1 * _num2).toString();
+          if (_operand == "÷") {
+            _output = _num2 == 0 ? "Error" : (_num1 / _num2).toString();
+          }
+
+          // 결과가 정수면 소수점(.0) 제거
+          if (_output.endsWith(".0")) {
+            _output = _output.substring(0, _output.length - 2);
+          }
+
+          // 연산 초기화 (다음 입력을 위해)
+          _num1 = 0;
+          _num2 = 0;
+          _operand = "";
+          _currentInput = ""; // 새 숫자를 입력하면 화면이 갱신되도록 비움
+        }
+      } else {
+        // 숫자 및 소수점(.) 버튼을 눌렀을 때
+        if (buttonText == "." && _currentInput.contains(".")) {
+          return; // 소수점 중복 입력 방지
+        }
+
+        if (_currentInput.length < 15) {
+          // 최대 길이 제한
+          if (_currentInput.isEmpty) {
+            if (buttonText == ".") {
+              _currentInput = "0.";
+            } else if (buttonText == "0" || buttonText == "00") {
+              _output = "0";
+              return; // 처음부터 0이 여러 개 찍히는 것 방지
+            } else {
+              _currentInput = buttonText;
+            }
+          } else {
+            _currentInput += buttonText;
+          }
+          _output = _currentInput;
+        }
+      }
+    });
+  }
+
+  // 버튼 UI 생성기
+  Widget _buildButton(String buttonText, Color textColor, Color bgColor) {
+    return Expanded(
+      child: Padding(
+        padding: const EdgeInsets.all(4.0),
+        child: ElevatedButton(
+          style: ElevatedButton.styleFrom(
+            backgroundColor: bgColor,
+            padding: const EdgeInsets.all(22.0),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(12.0),
+            ),
+          ),
+          onPressed: () => _buttonPressed(buttonText),
+          child: Text(
+            buttonText,
+            style: TextStyle(
+              fontSize: 26.0,
+              fontWeight: FontWeight.bold,
+              color: textColor,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.black87,
+      appBar: AppBar(
+        title: const Text('계산기', style: TextStyle(color: Colors.white)),
+        backgroundColor: Colors.black87,
+        elevation: 0,
+      ),
+      body: Column(
+        children: <Widget>[
+          // 결과 표시창
+          Container(
+            alignment: Alignment.centerRight,
+            padding: const EdgeInsets.symmetric(
+              vertical: 36.0,
+              horizontal: 16.0,
+            ),
+            child: Text(
+              _output,
+              style: const TextStyle(
+                fontSize: 60.0,
+                fontWeight: FontWeight.bold,
+                color: Colors.white,
+              ),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          const Expanded(child: Divider(color: Colors.transparent)),
+          // 버튼 패드
+          Column(
+            children: [
+              Row(
+                children: [
+                  _buildButton("CE", Colors.black, Colors.grey[400]!),
+                  _buildButton("C", Colors.black, Colors.grey[400]!),
+                  _buildButton("⌫", Colors.black, Colors.grey[400]!),
+                  _buildButton("÷", Colors.white, Colors.orange), // 나눗셈 기호 변경
+                ],
+              ),
+              Row(
+                children: [
+                  _buildButton("7", Colors.white, Colors.grey[800]!),
+                  _buildButton("8", Colors.white, Colors.grey[800]!),
+                  _buildButton("9", Colors.white, Colors.grey[800]!),
+                  _buildButton("X", Colors.white, Colors.orange),
+                ],
+              ),
+              Row(
+                children: [
+                  _buildButton("4", Colors.white, Colors.grey[800]!),
+                  _buildButton("5", Colors.white, Colors.grey[800]!),
+                  _buildButton("6", Colors.white, Colors.grey[800]!),
+                  _buildButton("-", Colors.white, Colors.orange),
+                ],
+              ),
+              Row(
+                children: [
+                  _buildButton("1", Colors.white, Colors.grey[800]!),
+                  _buildButton("2", Colors.white, Colors.grey[800]!),
+                  _buildButton("3", Colors.white, Colors.grey[800]!),
+                  _buildButton("+", Colors.white, Colors.orange),
+                ],
+              ),
+              Row(
+                children: [
+                  _buildButton("0", Colors.white, Colors.grey[800]!),
+                  _buildButton("00", Colors.white, Colors.grey[800]!),
+                  _buildButton(".", Colors.white, Colors.grey[800]!),
+                  _buildButton("=", Colors.white, Colors.orange),
+                ],
+              ),
+              const SizedBox(height: 20),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+}
