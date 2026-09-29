@@ -1,0 +1,314 @@
+import 'dart:async';
+
+import 'package:flutter/material.dart';
+
+void main() => runApp(const BrickBreakerApp());
+
+class BrickBreakerApp extends StatelessWidget {
+  const BrickBreakerApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      debugShowCheckedModeBanner: false,
+      title: 'Brick Breaker',
+      theme: ThemeData(useMaterial3: true),
+      home: const GameScreen(),
+    );
+  }
+}
+
+class GameScreen extends StatefulWidget {
+  const GameScreen({super.key});
+
+  @override
+  State<GameScreen> createState() => _GameScreenState();
+}
+
+class _GameScreenState extends State<GameScreen> {
+  Timer? _timer;
+  bool _hasStarted = false;
+  bool _isGameOver = false;
+  bool _isGameWon = false;
+
+  // 화면 좌표계 (-1.0 ~ 1.0) 기반 위치 상태
+  double _ballX = 0.0;
+  double _ballY = 0.2;
+  double _ballVelX = 0.015; // 공의 X축 속도
+  double _ballVelY = 0.02; // 공의 Y축 속도
+
+  double _paddleX = 0.0;
+  final double _paddleHalfWidth = 0.3; // 화면 너비의 30%를 반으로 나눈 값
+
+  List<Brick> _bricks = [];
+
+  @override
+  void initState() {
+    super.initState();
+    _initBricks();
+  }
+
+  // 벽돌 초기화 (4행 5열)
+  void _initBricks() {
+    _bricks.clear();
+    List<Color> rowColors = [
+      Colors.redAccent,
+      Colors.orangeAccent,
+      Colors.yellowAccent,
+      Colors.greenAccent,
+    ];
+
+    for (int row = 0; row < 4; row++) {
+      for (int col = 0; col < 5; col++) {
+        _bricks.add(
+          Brick(
+            x: -0.8 + (col * 0.4), // X축 간격
+            y: -0.8 + (row * 0.12), // Y축 간격
+            color: rowColors[row],
+          ),
+        );
+      }
+    }
+  }
+
+  // 게임 루프 시작
+  void _startGame() {
+    _hasStarted = true;
+    _isGameOver = false;
+    _isGameWon = false;
+
+    // 16ms(약 60FPS)마다 화면 업데이트
+    _timer = Timer.periodic(const Duration(milliseconds: 16), (timer) {
+      _updateGame();
+    });
+  }
+
+  // 물리 및 충돌 계산 로직
+  void _updateGame() {
+    setState(() {
+      _ballX += _ballVelX;
+      _ballY += _ballVelY;
+
+      // 1. 벽 충돌 (좌우)
+      if (_ballX <= -1.0) {
+        _ballX = -1.0;
+        _ballVelX = -_ballVelX;
+      } else if (_ballX >= 1.0) {
+        _ballX = 1.0;
+        _ballVelX = -_ballVelX;
+      }
+
+      // 1. 벽 충돌 (천장 및 바닥)
+      if (_ballY <= -1.0) {
+        _ballY = -1.0;
+        _ballVelY = -_ballVelY;
+      } else if (_ballY >= 1.0) {
+        // 바닥에 닿으면 게임 오버
+        _isGameOver = true;
+        _timer?.cancel();
+        return;
+      }
+
+      // 2. 패들 충돌
+      // 패들의 높이(0.9) 근처에 왔을 때 좌우 범위 안에 있는지 확인
+      if (_ballVelY > 0 && _ballY >= 0.88 && _ballY <= 0.92) {
+        if (_ballX >= _paddleX - _paddleHalfWidth &&
+            _ballX <= _paddleX + _paddleHalfWidth) {
+          _ballVelY = -_ballVelY; // 튕겨내기
+
+          // 패들의 맞은 위치에 따라 X축 반사각(스핀) 변경
+          _ballVelX += (_ballX - _paddleX) * 0.05;
+
+          // 공이 가로로 너무 빠르게 날아가지 않도록 속도 제한
+          if (_ballVelX > 0.03) _ballVelX = 0.03;
+          if (_ballVelX < -0.03) _ballVelX = -0.03;
+        }
+      }
+
+      // 3. 벽돌 충돌
+      for (var brick in _bricks) {
+        if (!brick.isDestroyed) {
+          // 벽돌의 너비(±0.16)와 높이(±0.04) 범위를 기준으로 충돌 판정
+          if (_ballX >= brick.x - 0.16 &&
+              _ballX <= brick.x + 0.16 &&
+              _ballY >= brick.y - 0.04 &&
+              _ballY <= brick.y + 0.04) {
+            brick.isDestroyed = true;
+            _ballVelY = -_ballVelY;
+            break; // 프레임당 하나의 벽돌만 깨지도록 처리
+          }
+        }
+      }
+
+      // 4. 승리 조건
+      if (_bricks.every((b) => b.isDestroyed)) {
+        _isGameWon = true;
+        _timer?.cancel();
+      }
+    });
+  }
+
+  // 게임 초기화
+  void _resetGame() {
+    setState(() {
+      _hasStarted = false;
+      _isGameOver = false;
+      _isGameWon = false;
+      _ballX = 0.0;
+      _ballY = 0.2;
+      _ballVelX = 0.015;
+      _ballVelY = 0.02;
+      _paddleX = 0.0;
+      _initBricks();
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel(); // 위젯이 사라질 때 타이머 해제
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: Colors.grey[900], // 레트로 느낌의 어두운 배경
+      body: GestureDetector(
+        // 패들 이동 (드래그)
+        onHorizontalDragUpdate: (details) {
+          if (!_hasStarted || _isGameOver || _isGameWon) return;
+          setState(() {
+            double screenWidth = MediaQuery.of(context).size.width;
+            // 드래그한 픽셀만큼 화면 비율로 계산하여 이동
+            _paddleX += (details.delta.dx / screenWidth) * 2;
+
+            // 패들이 화면 밖으로 나가지 않도록 제한
+            if (_paddleX < -1 + _paddleHalfWidth)
+              _paddleX = -1 + _paddleHalfWidth;
+            if (_paddleX > 1 - _paddleHalfWidth)
+              _paddleX = 1 - _paddleHalfWidth;
+          });
+        },
+        // 터치로 게임 시작 및 재시작
+        onTap: () {
+          if (!_hasStarted) {
+            _startGame();
+          } else if (_isGameOver || _isGameWon) {
+            _resetGame();
+          }
+        },
+        child: Stack(
+          children: [
+            // 터치 이벤트를 꽉 채워서 받기 위한 투명 배경
+            Container(color: Colors.transparent),
+
+            // 벽돌 렌더링
+            ..._bricks.map((brick) {
+              if (brick.isDestroyed) return const SizedBox.shrink();
+              return Align(
+                alignment: Alignment(brick.x, brick.y),
+                child: FractionallySizedBox(
+                  widthFactor: 0.16, // 화면 너비의 16%
+                  heightFactor: 0.04, // 화면 높이의 4%
+                  child: Container(
+                    decoration: BoxDecoration(
+                      color: brick.color,
+                      borderRadius: BorderRadius.circular(4),
+                      boxShadow: [
+                        BoxShadow(
+                          color: brick.color.withOpacity(0.5),
+                          blurRadius: 4,
+                          spreadRadius: 1,
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            }),
+
+            // 패들 렌더링
+            Align(
+              alignment: Alignment(_paddleX, 0.9),
+              child: FractionallySizedBox(
+                widthFactor: _paddleHalfWidth * 2, // 화면 너비의 30%
+                heightFactor: 0.02,
+                child: Container(
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    borderRadius: BorderRadius.circular(10),
+                  ),
+                ),
+              ),
+            ),
+
+            // 공 렌더링
+            Align(
+              alignment: Alignment(_ballX, _ballY),
+              child: Container(
+                width: 16,
+                height: 16,
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.white70,
+                      blurRadius: 6,
+                      spreadRadius: 2,
+                    ),
+                  ],
+                ),
+              ),
+            ),
+
+            // 상태 텍스트 오버레이 (시작 전, 게임 오버, 승리)
+            if (!_hasStarted) _buildOverlay('TAP TO START', Colors.white),
+            if (_isGameOver)
+              _buildOverlay('GAME OVER\nTap to Restart', Colors.redAccent),
+            if (_isGameWon)
+              _buildOverlay('YOU WIN!\nTap to Restart', Colors.greenAccent),
+          ],
+        ),
+      ),
+    );
+  }
+
+  // 텍스트 UI 생성 헬퍼 함수
+  Widget _buildOverlay(String text, Color color) {
+    return Center(
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 16),
+        decoration: BoxDecoration(
+          color: Colors.black54,
+          borderRadius: BorderRadius.circular(12),
+        ),
+        child: Text(
+          text,
+          textAlign: TextAlign.center,
+          style: TextStyle(
+            color: color,
+            fontSize: 28,
+            fontWeight: FontWeight.bold,
+            letterSpacing: 2,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+// 벽돌의 정보를 저장하는 데이터 클래스
+class Brick {
+  final double x;
+  final double y;
+  final Color color;
+  bool isDestroyed;
+
+  Brick({
+    required this.x,
+    required this.y,
+    required this.color,
+    this.isDestroyed = false,
+  });
+}
