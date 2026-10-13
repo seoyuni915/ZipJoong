@@ -1,0 +1,310 @@
+import 'packagefluttermaterial.dart';
+
+void main() {
+  runApp(const GomokuApp());
+}
+
+class GomokuApp extends StatelessWidget {
+  const GomokuApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title 'Flutter Gomoku',
+      debugShowCheckedModeBanner false,
+      theme ThemeData(
+        colorScheme ColorScheme.fromSeed(seedColor Colors.brown),
+        useMaterial3 true,
+      ),
+      home const GomokuScreen(),
+    );
+  }
+}
+
+class GomokuScreen extends StatefulWidget {
+  const GomokuScreen({super.key});
+
+  @override
+  StateGomokuScreen createState() = _GomokuScreenState();
+}
+
+class _GomokuScreenState extends StateGomokuScreen {
+   15x15 바둑판 규격 상수
+  static const int boardSize = 15;
+
+   상태 관리 변수
+  late ListListint _board;  0 빈칸, 1 흑돌, 2 백돌
+  bool _isBlackTurn = true;
+  bool _isGameOver = false;
+  String _statusMessage = ;
+
+  @override
+  void initState() {
+    super.initState();
+    _initGame();
+  }
+
+   게임 초기화
+  void _initGame() {
+    setState(() {
+      _board = List.generate(boardSize, (_) = List.filled(boardSize, 0));
+      _isBlackTurn = true;
+      _isGameOver = false;
+      _updateStatusMessage();
+    });
+  }
+
+  void _updateStatusMessage() {
+    if (_isGameOver) {
+      _statusMessage = _isBlackTurn  흑돌 승리! 🎉  백돌 승리! 🎉;
+    } else {
+      _statusMessage = _isBlackTurn  흑돌 차례입니다  백돌 차례입니다;
+    }
+  }
+
+   화면 터치 처리 및 좌표 계산
+  void _handleTap(TapUpDetails details, double cellSize) {
+    if (_isGameOver) return;
+
+     터치한 픽셀(dx, dy)을 배열 인덱스(col, row)로 변환
+    int col = (details.localPosition.dx  cellSize).floor();
+    int row = (details.localPosition.dy  cellSize).floor();
+
+     예외 처리 바둑판을 벗어났거나 이미 돌이 있는 경우 무시
+    if (row  0  row = boardSize  col  0  col = boardSize) return;
+    if (_board[row][col] != 0) return;
+
+    setState(() {
+      int currentPlayer = _isBlackTurn  1  2;
+      _board[row][col] = currentPlayer;
+
+       승리 검사
+      if (_checkWinCondition(row, col, currentPlayer)) {
+        _isGameOver = true;
+      } else {
+        _isBlackTurn = !_isBlackTurn;  턴 변경
+      }
+      _updateStatusMessage();
+    });
+  }
+
+   승리 조건 검사 로직 (방금 놓은 돌을 기준으로 4방향 탐색)
+  bool _checkWinCondition(int row, int col, int player) {
+     탐색 방향 가로, 세로, 우상-좌하 대각선, 우하-좌상 대각선
+    final ListListint directions = [
+      [0, 1],  가로
+      [1, 0],  세로
+      [-1, 1],  우상향 대각선 ()
+      [1, 1],  우하향 대각선 ()
+    ];
+
+    for (var dir in directions) {
+      int count = 1;  방금 놓은 돌 1개 포함
+
+       정방향 탐색
+      int r = row + dir[0];
+      int c = col + dir[1];
+      while (r = 0 &&
+          r  boardSize &&
+          c = 0 &&
+          c  boardSize &&
+          _board[r][c] == player) {
+        count++;
+        r += dir[0];
+        c += dir[1];
+      }
+
+       역방향 탐색
+      r = row - dir[0];
+      c = col - dir[1];
+      while (r = 0 &&
+          r  boardSize &&
+          c = 0 &&
+          c  boardSize &&
+          _board[r][c] == player) {
+        count++;
+        r -= dir[0];
+        c -= dir[1];
+      }
+
+       같은 색 돌이 5개 이상 연속되면 승리
+      if (count = 5) return true;
+    }
+    return false;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor const Color(0xFFF7F5F0),  부드러운 앱 배경
+      appBar AppBar(
+        title const Text(
+          '오목 (Gomoku)',
+          style TextStyle(fontWeight FontWeight.bold),
+        ),
+        backgroundColor Colors.brown.shade400,
+        foregroundColor Colors.white,
+        centerTitle true,
+      ),
+      body Column(
+        mainAxisAlignment MainAxisAlignment.center,
+        children [
+           상단 상태 메시지
+          Padding(
+            padding const EdgeInsets.symmetric(vertical 24.0),
+            child Text(
+              _statusMessage,
+              style TextStyle(
+                fontSize 26,
+                fontWeight FontWeight.w900,
+                color _isGameOver  Colors.redAccent.shade700  Colors.black87,
+              ),
+            ),
+          ),
+
+           중앙 정사각형 비율을 유지하는 바둑판
+          Padding(
+            padding const EdgeInsets.all(16.0),
+            child AspectRatio(
+              aspectRatio 1.0,
+              child Container(
+                decoration BoxDecoration(
+                  boxShadow [
+                    BoxShadow(
+                      color Colors.black.withOpacity(0.2),
+                      blurRadius 12,
+                      offset const Offset(4, 4),
+                    ),
+                  ],
+                ),
+                child LayoutBuilder(
+                  builder (context, constraints) {
+                    final double cellSize = constraints.maxWidth  boardSize;
+                    return GestureDetector(
+                      onTapUp (details) = _handleTap(details, cellSize),
+                      child CustomPaint(
+                        size Size(constraints.maxWidth, constraints.maxHeight),
+                        painter GomokuBoardPainter(_board, boardSize),
+                      ),
+                    );
+                  },
+                ),
+              ),
+            ),
+          ),
+
+          const SizedBox(height 32),
+
+           하단 재시작 버튼
+          ElevatedButton.icon(
+            onPressed _initGame,
+            icon const Icon(Icons.refresh),
+            label const Text(
+              '게임 재시작',
+              style TextStyle(fontSize 18, fontWeight FontWeight.bold),
+            ),
+            style ElevatedButton.styleFrom(
+              padding const EdgeInsets.symmetric(horizontal 32, vertical 16),
+              backgroundColor Colors.brown.shade600,
+              foregroundColor Colors.white,
+              elevation 4,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+ ----------------------------------------------------
+ CustomPainter를 활용한 바둑판 및 바둑돌 렌더링
+ ----------------------------------------------------
+class GomokuBoardPainter extends CustomPainter {
+  final ListListint board;
+  final int boardSize;
+
+  GomokuBoardPainter(this.board, this.boardSize);
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final double cellSize = size.width  boardSize;
+    final double halfCell = cellSize  2;
+
+     1. 나무 질감 느낌의 배경 그리기
+    final Paint bgPaint = Paint()..color = const Color(0xFFDCB35C);
+    canvas.drawRect(Rect.fromLTWH(0, 0, size.width, size.height), bgPaint);
+
+     2. 15x15 격자 선 그리기
+    final Paint linePaint = Paint()
+      ..color = Colors.black87
+      ..strokeWidth = 1.0;
+
+    for (int i = 0; i  boardSize; i++) {
+      double pos = (i  cellSize) + halfCell;
+       가로선
+      canvas.drawLine(
+        Offset(halfCell, pos),
+        Offset(size.width - halfCell, pos),
+        linePaint,
+      );
+       세로선
+      canvas.drawLine(
+        Offset(pos, halfCell),
+        Offset(pos, size.height - halfCell),
+        linePaint,
+      );
+    }
+
+     3. 화점(별) 5개 그리기
+    final Paint starPaint = Paint()..color = Colors.black;
+    final ListListint starPoints = [
+      [3, 3],
+      [3, 11],
+      [7, 7],
+      [11, 3],
+      [11, 11],
+    ];
+
+    for (var point in starPoints) {
+      canvas.drawCircle(
+        Offset(point[1]  cellSize + halfCell, point[0]  cellSize + halfCell),
+        cellSize  0.1,
+        starPaint,
+      );
+    }
+
+     4. 바둑돌 및 그림자 렌더링
+    final double stoneRadius = cellSize  0.42;
+    for (int row = 0; row  boardSize; row++) {
+      for (int col = 0; col  boardSize; col++) {
+        if (board[row][col] != 0) {
+          final bool isBlack = board[row][col] == 1;
+          final Offset center = Offset(
+            col  cellSize + halfCell,
+            row  cellSize + halfCell,
+          );
+
+           그림자 그리기 (약간 우측 하단으로 오프셋)
+          canvas.drawCircle(
+            center.translate(2, 2),
+            stoneRadius,
+            Paint()..color = Colors.black.withOpacity(0.35),
+          );
+
+           바둑돌 본체 그리기
+          canvas.drawCircle(
+            center,
+            stoneRadius,
+            Paint()..color = isBlack  Colors.black  Colors.white,
+          );
+        }
+      }
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant GomokuBoardPainter oldDelegate) {
+     상태(board 배열)가 변경될 때마다 화면을 갱신
+    return true;
+  }
+}
