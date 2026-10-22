@@ -1,0 +1,773 @@
+import 'dart:convert';
+
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import 'package:url_launcher/url_launcher.dart';
+
+void main() {
+  runApp(const MyApp());
+}
+
+class MyApp extends StatelessWidget {
+  const MyApp({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return MaterialApp(
+      title: '정보 저장 앱',
+      theme: ThemeData(
+        colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
+        useMaterial3: true,
+      ),
+      home: const MainScreen(),
+    );
+  }
+}
+
+// ----------------------------------------------------
+// 데이터 모델
+// ----------------------------------------------------
+class Category {
+  final String id;
+  String name;
+  int order;
+
+  Category({required this.id, required this.name, required this.order});
+
+  Map<String, dynamic> toJson() => {'id': id, 'name': name, 'order': order};
+  factory Category.fromJson(Map<String, dynamic> json) => Category(
+    id: json['id'] as String,
+    name: json['name'] as String,
+    order: json['order'] as int,
+  );
+}
+
+class Item {
+  final String id;
+  String categoryId;
+  String title;
+  String url;
+  bool isArchived;
+  String evaluation;
+  DateTime createdAt;
+
+  Item({
+    required this.id,
+    required this.categoryId,
+    required this.title,
+    required this.url,
+    this.isArchived = false,
+    this.evaluation = "none",
+    required this.createdAt,
+  });
+
+  Map<String, dynamic> toJson() => {
+    'id': id,
+    'categoryId': categoryId,
+    'title': title,
+    'url': url,
+    'isArchived': isArchived,
+    'evaluation': evaluation,
+    'createdAt': createdAt.toIso8601String(),
+  };
+
+  factory Item.fromJson(Map<String, dynamic> json) => Item(
+    id: json['id'] as String,
+    categoryId: json['categoryId'] as String,
+    title: json['title'] as String,
+    url: json['url'] as String,
+    isArchived: json['isArchived'] as bool? ?? false,
+    evaluation: json['evaluation'] as String? ?? "none",
+    createdAt: DateTime.parse(json['createdAt'] as String),
+  );
+}
+
+// ----------------------------------------------------
+// 메인 화면 (카테고리 그리드)
+// ----------------------------------------------------
+class MainScreen extends StatefulWidget {
+  const MainScreen({super.key});
+
+  @override
+  State<MainScreen> createState() => _MainScreenState();
+}
+
+class _MainScreenState extends State<MainScreen> {
+  List<Category> _categories = [];
+  List<Item> _items = [];
+  bool _isLoading = true;
+
+  @override
+  void initState() {
+    super.initState();
+    _loadData();
+  }
+
+  Future<void> _loadData() async {
+    final prefs = await SharedPreferences.getInstance();
+
+    final categoriesJson = prefs.getStringList('categories');
+    if (categoriesJson != null && categoriesJson.isNotEmpty) {
+      _categories = categoriesJson
+          .map(
+            (jsonStr) =>
+                Category.fromJson(jsonDecode(jsonStr) as Map<String, dynamic>),
+          )
+          .toList();
+    } else {
+      _categories = [
+        Category(
+          id: DateTime.now().millisecondsSinceEpoch.toString(),
+          name: "장소",
+          order: 0,
+        ),
+        Category(
+          id: (DateTime.now().millisecondsSinceEpoch + 1).toString(),
+          name: "물건",
+          order: 1,
+        ),
+      ];
+      await _saveCategories();
+    }
+
+    final itemsJson = prefs.getStringList('items');
+    if (itemsJson != null && itemsJson.isNotEmpty) {
+      _items = itemsJson
+          .map(
+            (jsonStr) =>
+                Item.fromJson(jsonDecode(jsonStr) as Map<String, dynamic>),
+          )
+          .toList();
+    }
+
+    if (mounted) {
+      setState(() {
+        _isLoading = false;
+      });
+    }
+  }
+
+  Future<void> _saveCategories() async {
+    final prefs = await SharedPreferences.getInstance();
+    final jsonList = _categories.map((c) => jsonEncode(c.toJson())).toList();
+    await prefs.setStringList('categories', jsonList);
+  }
+
+  Future<void> _saveItems() async {
+    final prefs = await SharedPreferences.getInstance();
+    final jsonList = _items.map((i) => jsonEncode(i.toJson())).toList();
+    await prefs.setStringList('items', jsonList);
+  }
+
+  void _addCategory(String name) {
+    if (name.trim().isEmpty) return;
+    setState(() {
+      _categories.add(
+        Category(
+          id: DateTime.now().millisecondsSinceEpoch.toString(),
+          name: name.trim(),
+          order: _categories.length,
+        ),
+      );
+    });
+    _saveCategories();
+  }
+
+  void _deleteCategory(String categoryId) {
+    int itemCount = _items
+        .where((item) => item.categoryId == categoryId)
+        .length;
+
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('카테고리 삭제'),
+        content: Text(
+          '이 카테고리를 삭제하면 보관된 $itemCount개의 항목도 함께 영구 삭제됩니다. 계속하시겠습니까?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('취소'),
+          ),
+          TextButton(
+            onPressed: () {
+              setState(() {
+                _categories.removeWhere((c) => c.id == categoryId);
+                _items.removeWhere((i) => i.categoryId == categoryId);
+              });
+              _saveCategories();
+              _saveItems();
+              Navigator.pop(context);
+            },
+            child: const Text('삭제', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _showAddItemSheet(
+    BuildContext context, [
+    String? preSelectedCategoryId,
+  ]) {
+    showModalBottomSheet(
+      context: context,
+      isScrollControlled: true,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (context) {
+        return AddItemSheet(
+          categories: _categories,
+          initialCategoryId:
+              preSelectedCategoryId ??
+              (_categories.isNotEmpty ? _categories.first.id : ""),
+          onSave: (newItem) {
+            setState(() {
+              _items.insert(0, newItem);
+            });
+            _saveItems();
+          },
+        );
+      },
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (_isLoading) {
+      return const Scaffold(body: Center(child: CircularProgressIndicator()));
+    }
+
+    return Scaffold(
+      backgroundColor: Colors.grey[100],
+      appBar: AppBar(
+        title: const Text(
+          '나만의 큐레이션',
+          style: TextStyle(fontWeight: FontWeight.bold),
+        ),
+        centerTitle: true,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.archive_outlined),
+            onPressed: () {
+              Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (context) => ArchiveScreen(
+                    items: _items.where((i) => i.isArchived).toList(),
+                  ),
+                ),
+              );
+            },
+          ),
+        ],
+      ),
+      body: Padding(
+        padding: const EdgeInsets.all(16.0),
+        child: GridView.builder(
+          gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
+            crossAxisCount: 2,
+            crossAxisSpacing: 16,
+            mainAxisSpacing: 16,
+          ),
+          itemCount: _categories.length + 1,
+          itemBuilder: (context, index) {
+            if (index == _categories.length) {
+              return _buildAddCategoryTile();
+            }
+
+            final category = _categories[index];
+            final itemCount = _items
+                .where((i) => i.categoryId == category.id && !i.isArchived)
+                .length;
+
+            return GestureDetector(
+              onTap: () {
+                Navigator.push(
+                  context,
+                  MaterialPageRoute(
+                    builder: (context) => CategoryListScreen(
+                      category: category,
+                      items: _items,
+                      onItemsChanged: () {
+                        setState(() {});
+                        _saveItems();
+                      },
+                    ),
+                  ),
+                );
+              },
+              onLongPress: () => _deleteCategory(category.id),
+              child: Container(
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(16),
+                  boxShadow: [
+                    BoxShadow(
+                      color: Colors.black.withOpacity(0.05),
+                      blurRadius: 10,
+                      offset: const Offset(0, 4),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(
+                      Icons.folder_outlined,
+                      size: 48,
+                      color: Colors.blueAccent,
+                    ),
+                    const SizedBox(height: 12),
+                    Text(
+                      category.name,
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                    ),
+                    const SizedBox(height: 4),
+                    Text(
+                      '$itemCount개 항목',
+                      style: TextStyle(color: Colors.grey[600], fontSize: 14),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          },
+        ),
+      ),
+      floatingActionButton: FloatingActionButton(
+        onPressed: () => _showAddItemSheet(context),
+        child: const Icon(Icons.add),
+      ),
+    );
+  }
+
+  Widget _buildAddCategoryTile() {
+    return GestureDetector(
+      onTap: () {
+        String newName = "";
+        showDialog(
+          context: context,
+          builder: (context) => AlertDialog(
+            title: const Text('새 카테고리 추가'),
+            content: TextField(
+              autofocus: true,
+              decoration: const InputDecoration(hintText: '예: 맛집, 옷'),
+              onChanged: (val) => newName = val,
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(context),
+                child: const Text('취소'),
+              ),
+              TextButton(
+                onPressed: () {
+                  _addCategory(newName);
+                  Navigator.pop(context);
+                },
+                child: const Text('추가'),
+              ),
+            ],
+          ),
+        );
+      },
+      child: Container(
+        decoration: BoxDecoration(
+          color: Colors.blue.withOpacity(0.1),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: Colors.blue.withOpacity(0.3), width: 2),
+        ),
+        child: const Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(Icons.add_circle_outline, size: 48, color: Colors.blue),
+            SizedBox(height: 12),
+            Text(
+              '새 카테고리',
+              style: TextStyle(color: Colors.blue, fontWeight: FontWeight.bold),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+// ----------------------------------------------------
+// 정보 추가 시트 (Bottom Sheet)
+// ----------------------------------------------------
+class AddItemSheet extends StatefulWidget {
+  final List<Category> categories;
+  final String initialCategoryId;
+  final Function(Item) onSave;
+
+  const AddItemSheet({
+    super.key,
+    required this.categories,
+    required this.initialCategoryId,
+    required this.onSave,
+  });
+
+  @override
+  State<AddItemSheet> createState() => _AddItemSheetState();
+}
+
+class _AddItemSheetState extends State<AddItemSheet> {
+  late String _selectedCategoryId;
+  final _titleController = TextEditingController();
+  final _urlController = TextEditingController();
+
+  @override
+  void initState() {
+    super.initState();
+    _selectedCategoryId = widget.initialCategoryId;
+  }
+
+  void _handleSave() {
+    final title = _titleController.text.trim();
+    String url = _urlController.text.trim();
+
+    if (url.isEmpty) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('링크 입력은 필수입니다.')));
+      return;
+    }
+
+    final domainRegex = RegExp(r'^[^\s]+\.[a-zA-Z]{2,}(?:/[^\s]*)?$');
+
+    if (!domainRegex.hasMatch(url)) {
+      ScaffoldMessenger.of(context)
+          .showSnackBar(const SnackBar(content: Text('올바른 URL 형식을 입력해 주세요.')));
+      return;
+    }
+
+    if (!url.startsWith('http://') && !url.startsWith('https://')) {
+      url = 'https://$url';
+    }
+
+    final newItem = Item(
+      id: DateTime.now().millisecondsSinceEpoch.toString(),
+      categoryId: _selectedCategoryId.isEmpty && widget.categories.isNotEmpty
+          ? widget.categories.first.id
+          : _selectedCategoryId,
+      title: title.isEmpty ? "제목 없음" : title,
+      url: url,
+      createdAt: DateTime.now(),
+    );
+
+    widget.onSave(newItem);
+    Navigator.pop(context);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (widget.categories.isEmpty) {
+      return const Padding(
+        padding: EdgeInsets.all(20),
+        child: Text("카테고리를 먼저 추가해주세요."),
+      );
+    }
+
+    return Padding(
+      padding: EdgeInsets.only(
+        bottom: MediaQuery.of(context).viewInsets.bottom,
+        left: 20,
+        right: 20,
+        top: 20,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            '새로운 정보 저장',
+            style: TextStyle(fontSize: 20, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 20),
+
+          DropdownButtonFormField<String>(
+            value: _selectedCategoryId.isNotEmpty
+                ? _selectedCategoryId
+                : widget.categories.first.id,
+            decoration: const InputDecoration(
+              labelText: '카테고리 선택',
+              border: OutlineInputBorder(),
+            ),
+            items: widget.categories.map((c) {
+              return DropdownMenuItem(value: c.id, child: Text(c.name));
+            }).toList(),
+            onChanged: (val) {
+              if (val != null) setState(() => _selectedCategoryId = val);
+            },
+          ),
+          const SizedBox(height: 16),
+
+          TextField(
+            controller: _titleController,
+            decoration: const InputDecoration(
+              labelText: '식별용 제목',
+              hintText: '예: 성수동 에스프레소 바',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 16),
+
+          TextField(
+            controller: _urlController,
+            decoration: const InputDecoration(
+              labelText: '링크 URL (필수)',
+              hintText: '예: naver.com',
+              border: OutlineInputBorder(),
+            ),
+          ),
+          const SizedBox(height: 24),
+
+          ElevatedButton(
+            onPressed: _handleSave,
+            style: ElevatedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(vertical: 16),
+            ),
+            child: const Text('저장하기', style: TextStyle(fontSize: 16)),
+          ),
+          const SizedBox(height: 20),
+        ],
+      ),
+    );
+  }
+}
+
+// ----------------------------------------------------
+// 카테고리 상세 리스트 화면
+// ----------------------------------------------------
+class CategoryListScreen extends StatefulWidget {
+  final Category category;
+  final List<Item> items;
+  final VoidCallback onItemsChanged;
+
+  const CategoryListScreen({
+    super.key,
+    required this.category,
+    required this.items,
+    required this.onItemsChanged,
+  });
+
+  @override
+  State<CategoryListScreen> createState() => _CategoryListScreenState();
+}
+
+class _CategoryListScreenState extends State<CategoryListScreen> {
+  Future<void> _launchUrl(String urlString) async {
+    try {
+      final Uri url = Uri.parse(urlString);
+
+      bool isAppDomain =
+          url.host.contains('youtube.com') ||
+          url.host.contains('instagram.com') ||
+          url.host.contains('youtu.be');
+
+      LaunchMode mode = isAppDomain
+          ? LaunchMode.externalApplication
+          : LaunchMode.inAppWebView;
+
+      if (!await launchUrl(url, mode: mode)) {
+        if (mounted) {
+          ScaffoldMessenger.of(context)
+              .showSnackBar(const SnackBar(content: Text('링크를 열 수 없습니다.')));
+        }
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(const SnackBar(content: Text('유효하지 않은 링크입니다.')));
+      }
+    }
+  }
+
+  void _markAsArchived(Item item) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('방문/구매 완료'),
+        content: const Text('이 항목을 어떻게 평가하시나요?'),
+        actions: [
+          TextButton(
+            onPressed: () {
+              item.isArchived = true;
+              item.evaluation = 'skip';
+              widget.onItemsChanged();
+              Navigator.pop(context);
+            },
+            child: const Text('평가 건너뛰기', style: TextStyle(color: Colors.grey)),
+          ),
+          TextButton(
+            onPressed: () {
+              item.isArchived = true;
+              item.evaluation = 'not_recommend';
+              widget.onItemsChanged();
+              Navigator.pop(context);
+            },
+            child: const Text('👎 별로예요'),
+          ),
+          TextButton(
+            onPressed: () {
+              item.isArchived = true;
+              item.evaluation = 'recommend';
+              widget.onItemsChanged();
+              Navigator.pop(context);
+            },
+            child: const Text(
+              '👍 추천해요',
+              style: TextStyle(color: Colors.blue, fontWeight: FontWeight.bold),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _deleteItem(Item item) {
+    showDialog(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('완전 삭제'),
+        content: const Text('이 항목을 보관하지 않고 완전히 삭제하시겠습니까?'),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('취소'),
+          ),
+          TextButton(
+            onPressed: () {
+              widget.items.removeWhere((i) => i.id == item.id);
+              widget.onItemsChanged();
+              Navigator.pop(context);
+            },
+            child: const Text('삭제', style: TextStyle(color: Colors.red)),
+          ),
+        ],
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final displayItems = widget.items
+        .where((i) => i.categoryId == widget.category.id && !i.isArchived)
+        .toList();
+
+    return Scaffold(
+      appBar: AppBar(title: Text(widget.category.name)),
+      body: displayItems.isEmpty
+          ? const Center(
+              child: Text(
+                "아직 저장된 항목이 없습니다.",
+                style: TextStyle(fontSize: 16, color: Colors.grey),
+              ),
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: displayItems.length,
+              itemBuilder: (context, index) {
+                final item = displayItems[index];
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  child: ListTile(
+                    contentPadding: const EdgeInsets.symmetric(
+                      horizontal: 16,
+                      vertical: 8,
+                    ),
+                    title: Text(
+                      item.title,
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                    subtitle: Text(
+                      item.url,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(color: Colors.blue),
+                    ),
+                    onTap: () => _launchUrl(item.url),
+                    trailing: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          icon: const Icon(
+                            Icons.check_circle_outline,
+                            color: Colors.green,
+                          ),
+                          tooltip: '완료 처리',
+                          onPressed: () => _markAsArchived(item),
+                        ),
+                        IconButton(
+                          icon: const Icon(
+                            Icons.delete_outline,
+                            color: Colors.redAccent,
+                          ),
+                          tooltip: '삭제',
+                          onPressed: () => _deleteItem(item),
+                        ),
+                      ],
+                    ),
+                  ),
+                );
+              },
+            ),
+    );
+  }
+}
+
+// ----------------------------------------------------
+// 보관함 화면
+// ----------------------------------------------------
+class ArchiveScreen extends StatelessWidget {
+  final List<Item> items;
+  const ArchiveScreen({super.key, required this.items});
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      appBar: AppBar(title: const Text('보관함')),
+      body: items.isEmpty
+          ? const Center(
+              child: Text(
+                "보관된 항목이 없습니다.",
+                style: TextStyle(fontSize: 16, color: Colors.grey),
+              ),
+            )
+          : ListView.builder(
+              padding: const EdgeInsets.all(16),
+              itemCount: items.length,
+              itemBuilder: (context, index) {
+                final item = items[index];
+
+                String evalText = "평가 없음";
+                if (item.evaluation == 'recommend') evalText = "👍 추천";
+                if (item.evaluation == 'not_recommend') evalText = "👎 비추천";
+
+                return Card(
+                  margin: const EdgeInsets.only(bottom: 12),
+                  color: Colors.grey[200],
+                  child: ListTile(
+                    title: Text(
+                      item.title,
+                      style: const TextStyle(
+                        color: Colors.grey,
+                        decoration: TextDecoration.lineThrough,
+                      ),
+                    ),
+                    subtitle: Text(
+                      evalText,
+                      style: const TextStyle(fontWeight: FontWeight.bold),
+                    ),
+                  ),
+                );
+              },
+            ),
+    );
+  }
+}
