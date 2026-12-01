@@ -38,7 +38,7 @@
 
 ## 3. 코드 작성 및 수정 규칙 (Flutter)
 
-1. **기존 구조 존중**: `my_first_app/lib/main.dart`, `lib/models/`, `lib/screens/` 구조와 현재 상태 관리 흐름을 임의로 갈아엎지 않습니다.
+1. **기존 구조 존중**: `zipjoong/lib/main.dart`, `lib/models/`, `lib/screens/` 구조와 현재 상태 관리 흐름을 임의로 갈아엎지 않습니다.
 2. **UI/UX 톤앤매너**: 블랙(`#111111`), 화이트(`#FFFFFF`), 웜 베이지(`#F3EEE3`), 오렌지 포인트(`#D9541E`) 컬러 시스템을 유지합니다.
 3. **경량 구현 원칙**: 무거운 외부 차트/상태 관리 패키지 추가를 지양하고, Flutter 기본 위젯과 애니메이션(`AnimatedSwitcher`, `AnimatedContainer`, `FadeTransition` 등)을 우선 활용합니다.
 4. **데이터 모델 보호**: `CurationItem` 모델에 새로운 필드를 추가하거나 기존 필드를 변경하기 전에는 반드시 사전 질문 단계에서 사용자 동의를 구합니다.
@@ -51,7 +51,7 @@
 
 ### 핵심 원칙: 파일 기반 상태 저장 및 이전 상태 검증
 - 워크플로우의 진행 상태는 대화 문맥(메모리)으로만 판단하지 않고, **반드시 프로젝트 내 상태 파일에 기록**합니다.
-- **상태 파일 경로**: `my_first_app/.workflow/unit_test_state.json`
+- **상태 파일 경로**: `zipjoong/.workflow/unit_test_state.json`
 - **전단계 검증 의무**: 각 단계(Step 2 ~ Step 5)에 진입하기 전, 에이전트는 **반드시 상태 파일을 직접 읽어(Read) 직전 단계가 정상 처리(`completed` 또는 `passed`)되었는지 검증**한 뒤에만 다음 단계를 수행합니다.
 - 이전 상태가 없거나 실패(`failed`) 상태라면 다음 단계로 건너뛸 수 없으며, 실패 원인을 해결해 해당 단계를 다시 완료하고 상태 파일을 갱신해야 합니다.
 
@@ -61,7 +61,7 @@
 | :---: | :--- | :--- | :--- | :--- |
 | 1 | `SPEC_CONFIRMED` | 이해도 90% 이상 확인, 구현 대상 기능 및 테스트 검증 기준(AC) 확정 | 없음 (신규 `taskId` 초기화) | `taskId`, `featureName`, `acceptanceCriteria`, `status: "completed"`, `updatedAt` |
 | 2 | `IMPLEMENTED` | 단위 기능 코드 작성/수정 및 `flutter analyze` 확인 | `SPEC_CONFIRMED == completed` | `modifiedFiles`, `analyzePassed`, `status: "completed"`, `updatedAt` |
-| 3 | `TEST_WRITTEN` | `my_first_app/test/` 하위에 단위 테스트 코드 작성 | `IMPLEMENTED == completed` | `testFiles`, `testCases`, `status: "completed"`, `updatedAt` |
+| 3 | `TEST_WRITTEN` | `zipjoong/test/` 하위에 단위 테스트 코드 작성 | `IMPLEMENTED == completed` | `testFiles`, `testCases`, `status: "completed"`, `updatedAt` |
 | 4 | `TEST_EXECUTED` | `flutter test <testFile>` 실행 | `IMPLEMENTED == completed` **AND** `TEST_WRITTEN == completed` | `command`, `exitCode`, `passedCount`, `failedCount`, `status: "passed" \| "failed"`, `updatedAt` |
 | 5 | `VERIFIED` | 상태 파일에서 `TEST_EXECUTED == passed` 최종 검증 후 사용자에게 완료 보고 | `TEST_EXECUTED == passed` (`exitCode == 0`, `failedCount == 0`) | `verifiedAt`, `summary`, `status: "verified"` |
 
@@ -69,7 +69,7 @@
 - `TEST_EXECUTED` 단계에서 테스트가 실패(`status: "failed"`, `exitCode != 0`)하면 `VERIFIED`로 넘어갈 수 없습니다.
 - 실패 이력을 상태 파일의 `history` 배열에 누적 기록한 뒤, 원인에 따라 `IMPLEMENTED` 또는 `TEST_WRITTEN` 단계로 돌아가 수정 → 재기록 → `TEST_EXECUTED` 재실행 순서를 밟습니다.
 
-### 상태 파일 표준 스키마 (`my_first_app/.workflow/unit_test_state.json`)
+### 상태 파일 표준 스키마 (`zipjoong/.workflow/unit_test_state.json`)
 
 ```json
 {
@@ -133,4 +133,4 @@
 - 최종 완료 보고 시, 에이전트는 다음 3가지를 반드시 포함합니다.
   1. 구현 및 변경된 파일 목록
   2. 실행한 단위 테스트 파일 및 통과 결과(`passedCount` / `failedCount`)
-  3. `my_first_app/.workflow/unit_test_state.json`에서 확인된 최종 검증 상태(`VERIFIED`)
+  3. `zipjoong/.workflow/unit_test_state.json`에서 확인된 최종 검증 상태(`VERIFIED`)

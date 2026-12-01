@@ -1,0 +1,87 @@
+{
+  "taskId": "feat-20261201-001",
+  "featureName": "프로젝트명 및 패키지명 일괄 변경 (my_first_app -> zipjoong)",
+  "currentStage": "VERIFIED",
+  "stages": {
+    "SPEC_CONFIRMED": {
+      "status": "completed",
+      "acceptanceCriteria": [
+        "Flutter 프로젝트 폴더명이 zipjoong으로 변경되고 pubspec.yaml의 name이 zipjoong이다",
+        "Android namespace, applicationId, MainActivity.kt 패키지가 com.example.zipjoong으로 변경된다",
+        "모든 Dart 코드·테스트·AGENTS.md·SKILL.md에 my_first_app 참조가 남아있지 않다",
+        "flutter pub get, 모든 단위 테스트 4종, flutter build apk --debug가 정상 통과한다"
+      ],
+      "updatedAt": "2026-12-01T14:01:15+09:00"
+    },
+    "IMPLEMENTED": {
+      "status": "completed",
+      "modifiedFiles": [
+        "zipjoong/pubspec.yaml",
+        "zipjoong/android/app/build.gradle.kts",
+        "zipjoong/android/app/src/main/kotlin/com/example/zipjoong/MainActivity.kt",
+        "zipjoong/test/*.dart",
+        "AGENTS.md",
+        ".agents/skills/check-my-feature/SKILL.md"
+      ],
+      "analyzePassed": true,
+      "updatedAt": "2026-12-01T14:03:30+09:00"
+    },
+    "TEST_WRITTEN": {
+      "status": "completed",
+      "testFiles": [
+        "test/share_intent_parser_test.dart",
+        "test/map_assets_test.dart",
+        "test/map_zoom_and_appbar_test.dart",
+        "test/region_subdivisions_test.dart"
+      ],
+      "testCases": [
+        "share_intent_parser_test (5 cases)",
+        "map_assets_test (3 cases)",
+        "map_zoom_and_appbar_test (5 cases)",
+        "region_subdivisions_test (5 cases)"
+      ],
+      "updatedAt": "2026-12-01T14:04:15+09:00"
+    },
+    "TEST_EXECUTED": {
+      "status": "passed",
+      "command": "dart run test/share_intent_parser_test.dart; dart run test/map_assets_test.dart; dart run test/map_zoom_and_appbar_test.dart; dart run test/region_subdivisions_test.dart",
+      "exitCode": 0,
+      "passedCount": 18,
+      "failedCount": 0,
+      "updatedAt": "2026-12-01T14:04:50+09:00"
+    },
+    "VERIFIED": {
+      "status": "verified",
+      "verifiedFromStage": "TEST_EXECUTED",
+      "summary": "이전 단계 상태 검증, 단위 테스트 18건 전원 통과 및 Android 디버그 APK 빌드 성공 확인 완료",
+      "verifiedAt": "2026-12-01T14:05:18+09:00"
+    }
+  },
+  "history": [
+    {
+      "stage": "SPEC_CONFIRMED",
+      "status": "completed",
+      "timestamp": "2026-12-01T14:01:15+09:00"
+    },
+    {
+      "stage": "IMPLEMENTED",
+      "status": "completed",
+      "timestamp": "2026-12-01T14:03:30+09:00"
+    },
+    {
+      "stage": "TEST_WRITTEN",
+      "status": "completed",
+      "timestamp": "2026-12-01T14:04:15+09:00"
+    },
+    {
+      "stage": "TEST_EXECUTED",
+      "status": "passed",
+      "timestamp": "2026-12-01T14:04:50+09:00"
+    },
+    {
+      "stage": "VERIFIED",
+      "status": "verified",
+      "timestamp": "2026-12-01T14:05:18+09:00"
+    }
+  ]
+}
