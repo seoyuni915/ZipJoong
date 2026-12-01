@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:url_launcher/url_launcher.dart';
 
 import '../models/curation_item.dart';
 import '../models/region_subdivisions.dart';
+import '../utils/curation_storage_helper.dart';
+import '../utils/local_storage_service.dart';
 import '../utils/share_intent_parser.dart';
 import 'archive_tab_view.dart';
 import 'map_tab_view.dart';
@@ -43,7 +46,62 @@ class _HomeScreenState extends State<HomeScreen> {
     _items = AppPresets.getInitialDummyItems();
     _placeTags = List<String>.from(AppPresets.defaultPlaceTags);
     _itemTags = List<String>.from(AppPresets.defaultItemTags);
+    _loadPersistedData();
     _initShareIntentListener();
+  }
+
+  // SharedPreferences에서 저장된 항목과 커스텀 태그 불러오기
+  Future<void> _loadPersistedData() async {
+    final loaded = await LocalStorageService.loadAll();
+    if (!mounted) return;
+    setState(() {
+      if (loaded.items != null) {
+        _items = loaded.items!;
+      }
+      if (loaded.placeTags != null) {
+        _placeTags = loaded.placeTags!;
+      }
+      if (loaded.itemTags != null) {
+        _itemTags = loaded.itemTags!;
+      }
+    });
+  }
+
+  void _persistItems() {
+    LocalStorageService.saveItems(_items);
+  }
+
+  void _persistTags() {
+    LocalStorageService.saveTags(placeTags: _placeTags, itemTags: _itemTags);
+  }
+
+  // 실제 외부 브라우저/앱으로 원본 링크 열기 (url_launcher)
+  Future<void> _launchOriginalUrl(String rawUrl) async {
+    final uri = CurationStorageHelper.normalizeLaunchUri(rawUrl);
+    if (uri == null) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('열 수 없는 링크 형식입니다. URL을 확인해 주세요.')),
+      );
+      return;
+    }
+
+    try {
+      final launched = await launchUrl(
+        uri,
+        mode: LaunchMode.externalApplication,
+      );
+      if (!launched && mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(content: Text('외부 앱에서 링크를 열 수 없습니다: ${uri.toString()}')),
+        );
+      }
+    } catch (_) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('링크 실행 중 오류가 발생했습니다.')),
+      );
+    }
   }
 
   // 안드로이드 외부 앱 공유하기(ACTION_SEND) 수신 리스너 등록
@@ -167,6 +225,7 @@ class _HomeScreenState extends State<HomeScreen> {
         );
       }
     });
+    _persistItems();
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
@@ -200,6 +259,7 @@ class _HomeScreenState extends State<HomeScreen> {
         );
       }
     });
+    _persistItems();
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text('항목을 홈 피드로 다시 꺼냈습니다.'),
@@ -220,6 +280,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _itemTags.add(formatted);
       }
     });
+    _persistTags();
   }
 
   // 마이페이지에서 커스텀 태그 삭제
@@ -234,6 +295,7 @@ class _HomeScreenState extends State<HomeScreen> {
         _selectedSecondaryTag = '전체';
       }
     });
+    _persistTags();
   }
 
   // 샘플 데이터 복원
@@ -244,6 +306,8 @@ class _HomeScreenState extends State<HomeScreen> {
       _itemTags = List<String>.from(AppPresets.defaultItemTags);
       _selectedSecondaryTag = '전체';
     });
+    _persistItems();
+    _persistTags();
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text('초기 샘플 데이터를 복원했습니다.'),
@@ -257,6 +321,7 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       _items.clear();
     });
+    _persistItems();
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text('저장된 모든 항목을 삭제했습니다.'),
@@ -270,6 +335,7 @@ class _HomeScreenState extends State<HomeScreen> {
     setState(() {
       _items.removeWhere((e) => e.id == item.id);
     });
+    _persistItems();
     ScaffoldMessenger.of(context).showSnackBar(
       const SnackBar(
         content: Text('항목이 삭제되었습니다.'),
@@ -290,6 +356,9 @@ class _HomeScreenState extends State<HomeScreen> {
           _buildHomeTab(),
           MapTabView(
             placeItems: activeItems
+                .where((e) => e.type == ItemType.place)
+                .toList(),
+            archivedPlaceItems: _archivedItems
                 .where((e) => e.type == ItemType.place)
                 .toList(),
             onItemTap: _openItemDetailBottomSheet,
@@ -795,12 +864,32 @@ class _HomeScreenState extends State<HomeScreen> {
                         ),
                       ),
                     ),
-                    IconButton(
-                      icon: const Icon(Icons.delete_outline, color: Colors.red),
-                      onPressed: () {
-                        Navigator.pop(ctx);
-                        _deleteItem(item);
-                      },
+                    Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: '항목 수정',
+                          icon: const Icon(
+                            Icons.edit_outlined,
+                            color: Colors.black87,
+                          ),
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            _openAddLinkBottomSheet(editingItem: item);
+                          },
+                        ),
+                        IconButton(
+                          tooltip: '삭제',
+                          icon: const Icon(
+                            Icons.delete_outline,
+                            color: Colors.red,
+                          ),
+                          onPressed: () {
+                            Navigator.pop(ctx);
+                            _deleteItem(item);
+                          },
+                        ),
+                      ],
                     ),
                   ],
                 ),
@@ -847,17 +936,13 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
                 const SizedBox(height: 16),
 
-                // [원본 링크 열기] 버튼 (시뮬레이션 안내)
+                // [원본 링크 열기] 버튼 (실제 외부 브라우저/앱 연결)
                 SizedBox(
                   width: double.infinity,
                   child: OutlinedButton.icon(
                     onPressed: () {
                       Navigator.pop(ctx);
-                      ScaffoldMessenger.of(context).showSnackBar(
-                        SnackBar(
-                          content: Text('외부 링크 실행 (시뮬레이션): ${item.url}'),
-                        ),
-                      );
+                      _launchOriginalUrl(item.url);
                     },
                     icon: const Icon(Icons.open_in_new, size: 18),
                     label: const Text('원본 링크 열기 (인스타/유튜브/웹)'),
@@ -936,22 +1021,40 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ==================== [+ 링크 추가 / 외부 공유 수신 가변 입력 바텀시트] ====================
-  void _openAddLinkBottomSheet({String? sharedUrl, String? sharedTitle}) {
-    ItemType selectedType = ItemType.place;
-    final urlCtrl = TextEditingController(text: sharedUrl ?? '');
-    final initialTitle = (sharedTitle != null && sharedTitle.trim().isNotEmpty)
-        ? sharedTitle.trim()
-        : (sharedUrl != null && sharedTitle == null
-              ? '[공유됨] 성수동 감성 로스터리 카페'
-              : '');
+  // ==================== [+ 링크 추가 / 수정 / 외부 공유 수신 가변 입력 바텀시트] ====================
+  void _openAddLinkBottomSheet({
+    CurationItem? editingItem,
+    String? sharedUrl,
+    String? sharedTitle,
+  }) {
+    final bool isEditing = editingItem != null;
+    ItemType selectedType = editingItem?.type ?? ItemType.place;
+    final urlCtrl = TextEditingController(
+      text: editingItem?.url ?? sharedUrl ?? '',
+    );
+    final initialTitle = isEditing
+        ? editingItem.title
+        : ((sharedTitle != null && sharedTitle.trim().isNotEmpty)
+              ? sharedTitle.trim()
+              : (sharedUrl != null && sharedTitle == null
+                    ? '[공유됨] 성수동 감성 로스터리 카페'
+                    : ''));
     final titleCtrl = TextEditingController(text: initialTitle);
-    final memoOrPriceCtrl = TextEditingController();
+    final memoOrPriceCtrl = TextEditingController(
+      text: editingItem?.memoOrPrice ?? '',
+    );
     final customTagCtrl = TextEditingController();
 
-    String selectedRegion = AppPresets.regions.first;
-    String? selectedSubRegion;
-    final Set<String> selectedTags = {'#맛집'};
+    String selectedRegion =
+        (editingItem?.region != null &&
+            AppPresets.regions.contains(editingItem!.region))
+        ? editingItem.region!
+        : AppPresets.regions.first;
+    String? selectedSubRegion = editingItem?.subRegion;
+    final Set<String> selectedTags = editingItem != null &&
+            editingItem.tags.isNotEmpty
+        ? Set<String>.from(editingItem.tags)
+        : {selectedType == ItemType.place ? _placeTags.first : _itemTags.first};
 
     showModalBottomSheet(
       context: context,
@@ -1004,9 +1107,11 @@ class _HomeScreenState extends State<HomeScreen> {
                         mainAxisAlignment: MainAxisAlignment.spaceBetween,
                         children: [
                           Text(
-                            sharedUrl != null
-                                ? '🔗 외부 앱 공유 링크 빠르게 저장'
-                                : '+ 새로운 링크 추가',
+                            isEditing
+                                ? '✏️ 항목 수정'
+                                : (sharedUrl != null
+                                      ? '🔗 외부 앱 공유 링크 빠르게 저장'
+                                      : '+ 새로운 링크 추가'),
                             style: const TextStyle(
                               fontSize: 22,
                               fontWeight: FontWeight.bold,
@@ -1251,6 +1356,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                         _itemTags.add(formatted);
                                       }
                                     });
+                                    _persistTags();
                                     setModalState(() {
                                       selectedTags.add(formatted);
                                       customTagCtrl.clear();
@@ -1333,6 +1439,41 @@ class _HomeScreenState extends State<HomeScreen> {
                               return;
                             }
 
+                            if (isEditing) {
+                              final updatedMap =
+                                  CurationStorageHelper.applyItemEdit(
+                                    original: editingItem.toJson(),
+                                    typeName: selectedType.name,
+                                    title: title,
+                                    url: url,
+                                    platform: CurationItem.detectPlatform(url),
+                                    region: selectedRegion,
+                                    subRegion: selectedSubRegion,
+                                    memoOrPrice: memoOrPriceCtrl.text.trim(),
+                                    tags: selectedTags.toList(),
+                                  );
+                              final updatedItem = CurationItem.fromJson(
+                                updatedMap,
+                              );
+                              setState(() {
+                                final idx = _items.indexWhere(
+                                  (e) => e.id == editingItem.id,
+                                );
+                                if (idx != -1) {
+                                  _items[idx] = updatedItem;
+                                }
+                              });
+                              _persistItems();
+                              Navigator.pop(ctx);
+                              ScaffoldMessenger.of(this.context).showSnackBar(
+                                const SnackBar(
+                                  content: Text('항목이 수정되었습니다.'),
+                                  duration: Duration(seconds: 2),
+                                ),
+                              );
+                              return;
+                            }
+
                             final newItem = CurationItem(
                               id: DateTime.now().millisecondsSinceEpoch
                                   .toString(),
@@ -1354,11 +1495,12 @@ class _HomeScreenState extends State<HomeScreen> {
                             setState(() {
                               _items.insert(0, newItem);
                             });
+                            _persistItems();
                             Navigator.pop(ctx);
                           },
-                          child: const Text(
-                            '저장하기',
-                            style: TextStyle(
+                          child: Text(
+                            isEditing ? '수정 저장' : '저장하기',
+                            style: const TextStyle(
                               fontSize: 17,
                               fontWeight: FontWeight.bold,
                             ),

@@ -6,11 +6,13 @@ import '../utils/map_zoom_helper.dart';
 
 class MapTabView extends StatefulWidget {
   final List<CurationItem> placeItems;
+  final List<CurationItem> archivedPlaceItems;
   final ValueChanged<CurationItem> onItemTap;
 
   const MapTabView({
     super.key,
     required this.placeItems,
+    this.archivedPlaceItems = const [],
     required this.onItemTap,
   });
 
@@ -179,6 +181,32 @@ class _MapTabViewState extends State<MapTabView>
     return counts;
   }
 
+  // 시·도별 방문 완료(도장깨기) 건수
+  Map<String, int> get _visitedRegionCounts {
+    final counts = <String, int>{};
+    for (final item in widget.archivedPlaceItems) {
+      final r = item.region;
+      if (r != null && r.isNotEmpty) {
+        counts[r] = (counts[r] ?? 0) + 1;
+      }
+    }
+    return counts;
+  }
+
+  // 현재 선택된 시·도의 하위 구/시·군별 방문 완료(도장깨기) 건수
+  Map<String, int> get _visitedSubRegionCounts {
+    final counts = <String, int>{};
+    if (_selectedRegion == null) return counts;
+    for (final item in widget.archivedPlaceItems) {
+      if (item.region == _selectedRegion &&
+          item.subRegion != null &&
+          item.subRegion!.isNotEmpty) {
+        counts[item.subRegion!] = (counts[item.subRegion!] ?? 0) + 1;
+      }
+    }
+    return counts;
+  }
+
   // 현재 선택된 지역 + 하위 구/시·군 + 검색어에 맞는 하단 리스트 아이템
   List<CurationItem> get _filteredSheetItems {
     return widget.placeItems.where((item) {
@@ -243,6 +271,16 @@ class _MapTabViewState extends State<MapTabView>
   Widget build(BuildContext context) {
     final counts = _regionCounts;
     final subCounts = _subRegionCounts;
+    final visitedCounts = _visitedRegionCounts;
+    final visitedSubCounts = _visitedSubRegionCounts;
+    final conqueredRegionTotal = visitedCounts.keys
+        .where((r) => AppPresets.regions.contains(r))
+        .length;
+    final visitedInCurrentSelection = _selectedRegion == null
+        ? widget.archivedPlaceItems.length
+        : (_selectedSubRegion == null
+              ? (visitedCounts[_selectedRegion!] ?? 0)
+              : (visitedSubCounts[_selectedSubRegion!] ?? 0));
     final filteredItems = _filteredSheetItems;
     final currentMapAsset = _selectedRegion == null
         ? AppPresets.nationalMapAsset
@@ -312,9 +350,14 @@ class _MapTabViewState extends State<MapTabView>
                                             .regionBadgeAlignments[region] ??
                                         Alignment.center;
                                     final count = counts[region] ?? 0;
+                                    final visited = visitedCounts[region] ?? 0;
                                     return Align(
                                       alignment: alignment,
-                                      child: _buildMapBadge(region, count),
+                                      child: _buildMapBadge(
+                                        region,
+                                        count,
+                                        visitedCount: visited,
+                                      ),
                                     );
                                   })
                                 else if (subRegionCoords.isNotEmpty)
@@ -322,6 +365,8 @@ class _MapTabViewState extends State<MapTabView>
                                     final subName = entry.key;
                                     final coord = entry.value;
                                     final count = subCounts[subName] ?? 0;
+                                    final visited =
+                                        visitedSubCounts[subName] ?? 0;
                                     final isSelected =
                                         _selectedSubRegion == subName;
                                     final isDimmed =
@@ -332,6 +377,7 @@ class _MapTabViewState extends State<MapTabView>
                                       child: _buildSubRegionBadge(
                                         name: subName,
                                         count: count,
+                                        visitedCount: visited,
                                         isSelected: isSelected,
                                         isDimmed: isDimmed,
                                       ),
@@ -422,7 +468,7 @@ class _MapTabViewState extends State<MapTabView>
                     border: Border.all(color: Colors.white24),
                   ),
                   child: Text(
-                    '🗺️ 전국 저장 장소 총 ${widget.placeItems.length}곳 (지역 배지 터치)',
+                    '🗺️ 저장 ${widget.placeItems.length}곳 · 🏆 $conqueredRegionTotal/16 정복',
                     style: const TextStyle(
                       color: Colors.white,
                       fontSize: 12,
@@ -520,15 +566,49 @@ class _MapTabViewState extends State<MapTabView>
                           Row(
                             mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Text(
-                                _selectedRegion == null
-                                    ? '전국 저장 장소 (${filteredItems.length})'
-                                    : _selectedSubRegion == null
-                                        ? '$_selectedRegion 저장 장소 (${filteredItems.length})'
-                                        : '$_selectedRegion · $_selectedSubRegion (${filteredItems.length})',
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w800,
+                              Expanded(
+                                child: Wrap(
+                                  spacing: 8,
+                                  runSpacing: 4,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  children: [
+                                    Text(
+                                      _selectedRegion == null
+                                          ? '전국 저장 장소 (${filteredItems.length})'
+                                          : _selectedSubRegion == null
+                                              ? '$_selectedRegion 저장 장소 (${filteredItems.length})'
+                                              : '$_selectedRegion · $_selectedSubRegion (${filteredItems.length})',
+                                      style: const TextStyle(
+                                        fontSize: 16,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                    if (visitedInCurrentSelection > 0)
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 8,
+                                          vertical: 3,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFF3EEE3),
+                                          borderRadius: BorderRadius.circular(
+                                            10,
+                                          ),
+                                          border: Border.all(
+                                            color: const Color(0xFFD9541E),
+                                            width: 1,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          '✓ $visitedInCurrentSelection곳 정복',
+                                          style: const TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w800,
+                                            color: Color(0xFFD9541E),
+                                          ),
+                                        ),
+                                      ),
+                                  ],
                                 ),
                               ),
                               if (_selectedRegion != null)
@@ -707,14 +787,16 @@ class _MapTabViewState extends State<MapTabView>
     );
   }
 
-  // 시·도 상세 지도 위 하위 구/시·군 배지 (선택 시 오렌지 강조 + 확대, 주변 구는 반투명 톤다운)
+  // 시·도 상세 지도 위 하위 구/시·군 배지 (선택 시 오렌지 강조 + 확대, 방문 정복 시 ✓ 스탬프)
   Widget _buildSubRegionBadge({
     required String name,
     required int count,
+    int visitedCount = 0,
     required bool isSelected,
     required bool isDimmed,
   }) {
     final bool hasItems = count > 0;
+    final bool isConquered = visitedCount > 0;
     final shortName = name.endsWith('구') && name.length >= 3
         ? name.substring(0, name.length - 1)
         : name;
@@ -736,15 +818,19 @@ class _MapTabViewState extends State<MapTabView>
             decoration: BoxDecoration(
               color: isSelected
                   ? const Color(0xFFD9541E)
-                  : (hasItems
+                  : (hasItems || isConquered
                         ? const Color(0xFF111111)
                         : Colors.white.withValues(alpha: 0.88)),
               borderRadius: BorderRadius.circular(12),
               border: Border.all(
                 color: isSelected
                     ? Colors.white
-                    : (hasItems ? const Color(0xFFD9541E) : Colors.black45),
-                width: isSelected ? 1.8 : (hasItems ? 1.3 : 0.8),
+                    : (isConquered
+                          ? Colors.amberAccent
+                          : (hasItems
+                                ? const Color(0xFFD9541E)
+                                : Colors.black45)),
+                width: isSelected ? 1.8 : (isConquered || hasItems ? 1.3 : 0.8),
               ),
               boxShadow: [
                 if (isSelected)
@@ -753,7 +839,7 @@ class _MapTabViewState extends State<MapTabView>
                     blurRadius: 10,
                     spreadRadius: 1,
                   )
-                else if (hasItems)
+                else if (hasItems || isConquered)
                   const BoxShadow(
                     color: Colors.black45,
                     blurRadius: 4,
@@ -764,14 +850,22 @@ class _MapTabViewState extends State<MapTabView>
             child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
+                if (isConquered) ...[
+                  Icon(
+                    Icons.verified,
+                    size: isSelected ? 11 : 10,
+                    color: isSelected ? Colors.white : Colors.amberAccent,
+                  ),
+                  const SizedBox(width: 2),
+                ],
                 Text(
                   isSelected ? name : shortName,
                   style: TextStyle(
                     fontSize: isSelected ? 10.5 : 9.5,
-                    fontWeight: isSelected || hasItems
+                    fontWeight: isSelected || hasItems || isConquered
                         ? FontWeight.w800
                         : FontWeight.w600,
-                    color: isSelected || hasItems
+                    color: isSelected || hasItems || isConquered
                         ? Colors.white
                         : Colors.black87,
                   ),
@@ -845,23 +939,28 @@ class _MapTabViewState extends State<MapTabView>
     );
   }
 
-  Widget _buildMapBadge(String region, int count) {
+  Widget _buildMapBadge(String region, int count, {int visitedCount = 0}) {
     final bool hasItems = count > 0;
+    final bool isConquered = visitedCount > 0;
     return GestureDetector(
       onTap: () => _selectRegion(region, expandSheet: true),
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3.5),
         decoration: BoxDecoration(
-          color: hasItems
-              ? const Color(0xFF1E1E1E)
-              : Colors.white.withOpacity(0.82),
+          color: isConquered
+              ? const Color(0xFFD9541E)
+              : (hasItems
+                    ? const Color(0xFF1E1E1E)
+                    : Colors.white.withValues(alpha: 0.85)),
           borderRadius: BorderRadius.circular(14),
           border: Border.all(
-            color: hasItems ? Colors.amberAccent : Colors.black38,
-            width: hasItems ? 1.5 : 1.0,
+            color: isConquered
+                ? Colors.white
+                : (hasItems ? Colors.amberAccent : Colors.black38),
+            width: isConquered || hasItems ? 1.5 : 1.0,
           ),
           boxShadow: [
-            if (hasItems)
+            if (isConquered || hasItems)
               const BoxShadow(
                 color: Colors.black45,
                 blurRadius: 4,
@@ -872,12 +971,18 @@ class _MapTabViewState extends State<MapTabView>
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
+            if (isConquered) ...[
+              const Icon(Icons.verified, size: 11, color: Colors.white),
+              const SizedBox(width: 2.5),
+            ],
             Text(
               region,
               style: TextStyle(
                 fontSize: 10.5,
-                fontWeight: hasItems ? FontWeight.w800 : FontWeight.w600,
-                color: hasItems ? Colors.white : Colors.black87,
+                fontWeight: isConquered || hasItems
+                    ? FontWeight.w800
+                    : FontWeight.w600,
+                color: isConquered || hasItems ? Colors.white : Colors.black87,
               ),
             ),
             if (hasItems) ...[
@@ -888,15 +993,15 @@ class _MapTabViewState extends State<MapTabView>
                   vertical: 0.5,
                 ),
                 decoration: BoxDecoration(
-                  color: Colors.amberAccent,
+                  color: isConquered ? Colors.white : Colors.amberAccent,
                   borderRadius: BorderRadius.circular(8),
                 ),
                 child: Text(
                   '$count',
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 10,
                     fontWeight: FontWeight.w900,
-                    color: Colors.black,
+                    color: isConquered ? const Color(0xFFD9541E) : Colors.black,
                   ),
                 ),
               ),

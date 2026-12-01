@@ -1,87 +1,83 @@
 {
-  "taskId": "feat-20261201-001",
-  "featureName": "프로젝트명 및 패키지명 일괄 변경 (my_first_app -> zipjoong)",
+  "taskId": "feat-20261201-003",
+  "featureName": "지도 방문 완료 도장깨기 연동, 부산 16구·군 지도 좌표 확장, 집중 커스텀 앱 아이콘 적용",
   "currentStage": "VERIFIED",
   "stages": {
     "SPEC_CONFIRMED": {
       "status": "completed",
       "acceptanceCriteria": [
-        "Flutter 프로젝트 폴더명이 zipjoong으로 변경되고 pubspec.yaml의 name이 zipjoong이다",
-        "Android namespace, applicationId, MainActivity.kt 패키지가 com.example.zipjoong으로 변경된다",
-        "모든 Dart 코드·테스트·AGENTS.md·SKILL.md에 my_first_app 참조가 남아있지 않다",
-        "flutter pub get, 모든 단위 테스트 4종, flutter build apk --debug가 정상 통과한다"
+        "RegionSubdivisions가 부산 16개 구·군 지도 좌표(수영구·해운대구 포함, -1.0~1.0 범위)와 비율을 제공한다",
+        "MapTabView가 archivedPlaceItems를 받아 정복한 시·도 수(N/16)와 정복 스탬프(✓)를 전국 및 구/시·군 배지에 표시한다",
+        "Android mipmap 5종(mdpi~xxxhdpi) 및 Web 아이콘이 집중(ZipJoong) 커스텀 아이콘으로 교체된다",
+        "신규 단위 테스트(test/map_stamp_and_busan_test.dart), 전체 단위 테스트, Android 디버그 APK 빌드가 모두 통과한다"
       ],
-      "updatedAt": "2026-12-01T14:01:15+09:00"
+      "updatedAt": "2026-12-01T15:24:00+09:00"
     },
     "IMPLEMENTED": {
       "status": "completed",
       "modifiedFiles": [
-        "zipjoong/pubspec.yaml",
-        "zipjoong/android/app/build.gradle.kts",
-        "zipjoong/android/app/src/main/kotlin/com/example/zipjoong/MainActivity.kt",
-        "zipjoong/test/*.dart",
-        "AGENTS.md",
-        ".agents/skills/check-my-feature/SKILL.md"
+        "lib/models/region_subdivisions.dart",
+        "lib/screens/map_tab_view.dart",
+        "lib/screens/home_screen.dart",
+        "android/app/src/main/res/mipmap-*/ic_launcher.png",
+        "web/favicon.png",
+        "web/icons/Icon-*.png"
       ],
       "analyzePassed": true,
-      "updatedAt": "2026-12-01T14:03:30+09:00"
+      "updatedAt": "2026-12-01T15:26:15+09:00"
     },
     "TEST_WRITTEN": {
       "status": "completed",
       "testFiles": [
-        "test/share_intent_parser_test.dart",
-        "test/map_assets_test.dart",
-        "test/map_zoom_and_appbar_test.dart",
-        "test/region_subdivisions_test.dart"
+        "test/map_stamp_and_busan_test.dart"
       ],
       "testCases": [
-        "share_intent_parser_test (5 cases)",
-        "map_assets_test (3 cases)",
-        "map_zoom_and_appbar_test (5 cases)",
-        "region_subdivisions_test (5 cases)"
+        "부산은 16개 구·군 목록과 16개 지도 좌표(수영구·해운대구 포함)가 1:1로 일치하고 좌표 범위(-1~1) 내이다",
+        "map_tab_view.dart와 home_screen.dart에 방문 완료 도장깨기(archivedPlaceItems, 정복 스탬프)가 연동되어 있다",
+        "Android mipmap 5종 및 Web 커스텀 앱 아이콘 PNG 파일이 모두 존재하며 유효한 PNG 시그니처를 가진다"
       ],
-      "updatedAt": "2026-12-01T14:04:15+09:00"
+      "updatedAt": "2026-12-01T15:27:10+09:00"
     },
     "TEST_EXECUTED": {
       "status": "passed",
-      "command": "dart run test/share_intent_parser_test.dart; dart run test/map_assets_test.dart; dart run test/map_zoom_and_appbar_test.dart; dart run test/region_subdivisions_test.dart",
+      "command": "dart run test/map_stamp_and_busan_test.dart (+ full 6-suite regression)",
       "exitCode": 0,
-      "passedCount": 18,
+      "passedCount": 27,
       "failedCount": 0,
-      "updatedAt": "2026-12-01T14:04:50+09:00"
+      "updatedAt": "2026-12-01T15:28:05+09:00"
     },
     "VERIFIED": {
       "status": "verified",
       "verifiedFromStage": "TEST_EXECUTED",
-      "summary": "이전 단계 상태 검증, 단위 테스트 18건 전원 통과 및 Android 디버그 APK 빌드 성공 확인 완료",
-      "verifiedAt": "2026-12-01T14:05:18+09:00"
+      "summary": "이전 단계 상태 검증, 전체 6종 단위 테스트 27건 전원 통과 및 Android 디버그 APK 빌드 성공 확인 완료",
+      "verifiedAt": "2026-12-01T15:28:32+09:00"
     }
   },
   "history": [
     {
       "stage": "SPEC_CONFIRMED",
       "status": "completed",
-      "timestamp": "2026-12-01T14:01:15+09:00"
+      "timestamp": "2026-12-01T15:24:00+09:00"
     },
     {
       "stage": "IMPLEMENTED",
       "status": "completed",
-      "timestamp": "2026-12-01T14:03:30+09:00"
+      "timestamp": "2026-12-01T15:26:15+09:00"
     },
     {
       "stage": "TEST_WRITTEN",
       "status": "completed",
-      "timestamp": "2026-12-01T14:04:15+09:00"
+      "timestamp": "2026-12-01T15:27:10+09:00"
     },
     {
       "stage": "TEST_EXECUTED",
       "status": "passed",
-      "timestamp": "2026-12-01T14:04:50+09:00"
+      "timestamp": "2026-12-01T15:28:05+09:00"
     },
     {
       "stage": "VERIFIED",
       "status": "verified",
-      "timestamp": "2026-12-01T14:05:18+09:00"
+      "timestamp": "2026-12-01T15:28:32+09:00"
     }
   ]
 }
