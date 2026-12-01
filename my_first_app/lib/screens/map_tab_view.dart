@@ -1,0 +1,983 @@
+import 'package:flutter/material.dart';
+
+import '../models/curation_item.dart';
+import '../models/region_subdivisions.dart';
+import '../utils/map_zoom_helper.dart';
+
+class MapTabView extends StatefulWidget {
+  final List<CurationItem> placeItems;
+  final ValueChanged<CurationItem> onItemTap;
+
+  const MapTabView({
+    super.key,
+    required this.placeItems,
+    required this.onItemTap,
+  });
+
+  @override
+  State<MapTabView> createState() => _MapTabViewState();
+}
+
+class _MapTabViewState extends State<MapTabView>
+    with SingleTickerProviderStateMixin {
+  // null이면 '전국 지도', 특정 지역명(예: '서울')이면 해당 시·도 상세 지도
+  String? _selectedRegion;
+
+  // 시·도 내 선택된 하위 구/시·군 (예: '광진구'). null이면 해당 시·도 전체
+  String? _selectedSubRegion;
+
+  // 슬라이드 시트 내 검색어
+  String _sheetSearchQuery = '';
+  final TextEditingController _searchCtrl = TextEditingController();
+
+  // 하단 슬라이드 시트 컨트롤러
+  final DraggableScrollableController _sheetController =
+      DraggableScrollableController();
+
+  // 지도 줌/이동 컨트롤러 + 부드러운 포커스 이동 애니메이션
+  final TransformationController _mapTransformController =
+      TransformationController();
+  late final AnimationController _zoomAnimController;
+  Animation<Matrix4>? _zoomAnimation;
+  Size _mapViewportSize = Size.zero;
+  Offset? _lastDoubleTapLocalPos;
+
+  @override
+  void initState() {
+    super.initState();
+    _zoomAnimController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 320),
+    );
+    _zoomAnimController.addListener(() {
+      if (_zoomAnimation != null) {
+        _mapTransformController.value = _zoomAnimation!.value;
+      }
+    });
+  }
+
+  void _animateMapTransformTo(Matrix4 target) {
+    _zoomAnimController.stop();
+    _zoomAnimation = Matrix4Tween(
+      begin: _mapTransformController.value.clone(),
+      end: target,
+    ).animate(
+      CurvedAnimation(
+        parent: _zoomAnimController,
+        curve: Curves.easeOutCubic,
+      ),
+    );
+    _zoomAnimController.forward(from: 0);
+  }
+
+  // 지정한 배율로 지도 중심(또는 더블탭 지점) 기준 확대/축소
+  void _applyZoomScale(double targetScale, {Offset? focalPoint}) {
+    final currentScale = _mapTransformController.value.getMaxScaleOnAxis();
+    final clampedTarget = MapZoomHelper.clampScale(targetScale);
+
+    if (clampedTarget <= MapZoomHelper.minScale) {
+      _animateMapTransformTo(Matrix4.identity());
+      return;
+    }
+
+    final center =
+        focalPoint ??
+        Offset(_mapViewportSize.width / 2, _mapViewportSize.height / 2);
+    final scaleRatio = clampedTarget / currentScale;
+
+    final currentMatrix = _mapTransformController.value.clone();
+    final delta = Matrix4.identity()
+      ..translateByDouble(center.dx, center.dy, 0.0, 1.0)
+      ..scaleByDouble(scaleRatio, scaleRatio, 1.0, 1.0)
+      ..translateByDouble(-center.dx, -center.dy, 0.0, 1.0);
+
+    _animateMapTransformTo(delta * currentMatrix);
+  }
+
+  // 특정 하위 구/시·군 좌표로 주변 맥락을 유지한 채 부드럽게 자동 확대 포커스
+  void _focusOnSubRegion(String subRegion) {
+    final coords = RegionSubdivisions.getCoordinates(_selectedRegion);
+    final coord = coords[subRegion];
+    if (coord == null || _mapViewportSize == Size.zero) return;
+
+    const double pad = 18.0;
+    final availW = (_mapViewportSize.width - pad * 2).clamp(1.0, double.infinity);
+    final availH = (_mapViewportSize.height - pad * 2).clamp(1.0, double.infinity);
+    final aspect = RegionSubdivisions.getMapAspectRatio(_selectedRegion);
+
+    double boxW;
+    double boxH;
+    if (availW / availH > aspect) {
+      boxH = availH;
+      boxW = availH * aspect;
+    } else {
+      boxW = availW;
+      boxH = availW / aspect;
+    }
+
+    final px = _mapViewportSize.width / 2 + coord.x * (boxW / 2);
+    final py = _mapViewportSize.height / 2 + coord.y * (boxH / 2);
+
+    const double focusScale = MapZoomHelper.doubleTapZoomScale;
+    final tx = _mapViewportSize.width / 2 - focusScale * px;
+    final ty = _mapViewportSize.height / 2 - focusScale * py;
+
+    final target = Matrix4.identity()
+      ..translateByDouble(tx, ty, 0.0, 1.0)
+      ..scaleByDouble(focusScale, focusScale, 1.0, 1.0);
+    _animateMapTransformTo(target);
+  }
+
+  void _zoomIn() {
+    final currentScale = _mapTransformController.value.getMaxScaleOnAxis();
+    _applyZoomScale(MapZoomHelper.zoomIn(currentScale));
+  }
+
+  void _zoomOut() {
+    final currentScale = _mapTransformController.value.getMaxScaleOnAxis();
+    _applyZoomScale(MapZoomHelper.zoomOut(currentScale));
+  }
+
+  void _handleDoubleTapZoom() {
+    final currentScale = _mapTransformController.value.getMaxScaleOnAxis();
+    final nextScale = MapZoomHelper.toggleDoubleTapScale(currentScale);
+    _applyZoomScale(nextScale, focalPoint: _lastDoubleTapLocalPos);
+  }
+
+  @override
+  void dispose() {
+    _zoomAnimController.dispose();
+    _searchCtrl.dispose();
+    _sheetController.dispose();
+    _mapTransformController.dispose();
+    super.dispose();
+  }
+
+  // 16개 지역별 저장된 장소 개수 계산
+  Map<String, int> get _regionCounts {
+    final counts = <String, int>{for (final r in AppPresets.regions) r: 0};
+    for (final item in widget.placeItems) {
+      final r = item.region;
+      if (r != null && counts.containsKey(r)) {
+        counts[r] = counts[r]! + 1;
+      }
+    }
+    return counts;
+  }
+
+  // 현재 선택된 시·도의 하위 구/시·군별 저장 개수 계산
+  Map<String, int> get _subRegionCounts {
+    final counts = <String, int>{};
+    if (_selectedRegion == null) return counts;
+    for (final item in widget.placeItems) {
+      if (item.region == _selectedRegion &&
+          item.subRegion != null &&
+          item.subRegion!.isNotEmpty) {
+        counts[item.subRegion!] = (counts[item.subRegion!] ?? 0) + 1;
+      }
+    }
+    return counts;
+  }
+
+  // 현재 선택된 지역 + 하위 구/시·군 + 검색어에 맞는 하단 리스트 아이템
+  List<CurationItem> get _filteredSheetItems {
+    return widget.placeItems.where((item) {
+      if (_selectedRegion != null && item.region != _selectedRegion) {
+        return false;
+      }
+      if (_selectedSubRegion != null && item.subRegion != _selectedSubRegion) {
+        return false;
+      }
+      if (_sheetSearchQuery.trim().isNotEmpty) {
+        final q = _sheetSearchQuery.trim().toLowerCase();
+        final matchTitle = item.title.toLowerCase().contains(q);
+        final matchMemo = item.memoOrPrice.toLowerCase().contains(q);
+        final matchRegion = (item.region ?? '').toLowerCase().contains(q);
+        final matchSubRegion = (item.subRegion ?? '').toLowerCase().contains(q);
+        final matchTag = item.tags.any((t) => t.toLowerCase().contains(q));
+        if (!matchTitle &&
+            !matchMemo &&
+            !matchRegion &&
+            !matchSubRegion &&
+            !matchTag) {
+          return false;
+        }
+      }
+      return true;
+    }).toList();
+  }
+
+  // 시·도 선택/해제 및 줌 초기화, 슬라이드 시트 높이 제어 함수
+  void _selectRegion(String? region, {bool expandSheet = false}) {
+    _zoomAnimController.stop();
+    setState(() {
+      _selectedRegion = region;
+      _selectedSubRegion = null;
+      _mapTransformController.value = Matrix4.identity();
+    });
+
+    if (_sheetController.isAttached) {
+      _sheetController.animateTo(
+        expandSheet ? 0.45 : 0.28,
+        duration: const Duration(milliseconds: 280),
+        curve: Curves.easeOutCubic,
+      );
+    }
+  }
+
+  // 하위 구/시·군 선택(강조 + 자동 포커스 줌인) 및 토글 해제
+  void _selectSubRegion(String? subRegion) {
+    final nextSub = (_selectedSubRegion == subRegion) ? null : subRegion;
+    setState(() {
+      _selectedSubRegion = nextSub;
+    });
+
+    if (nextSub == null) {
+      _animateMapTransformTo(Matrix4.identity());
+    } else {
+      _focusOnSubRegion(nextSub);
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final counts = _regionCounts;
+    final subCounts = _subRegionCounts;
+    final filteredItems = _filteredSheetItems;
+    final currentMapAsset = _selectedRegion == null
+        ? AppPresets.nationalMapAsset
+        : (AppPresets.regionMapAssets[_selectedRegion!] ??
+              AppPresets.nationalMapAsset);
+    final subRegionList = RegionSubdivisions.getSubRegions(_selectedRegion);
+    final subRegionCoords = RegionSubdivisions.getCoordinates(_selectedRegion);
+    final mapAspectRatio = RegionSubdivisions.getMapAspectRatio(
+      _selectedRegion,
+    );
+
+    return Stack(
+      children: [
+        // ==================== [1. 배경: 지도 캔버스] ====================
+        Positioned.fill(
+          bottom: MediaQuery.of(context).size.height * 0.22,
+          child: LayoutBuilder(
+            builder: (context, constraints) {
+              _mapViewportSize = Size(
+                constraints.maxWidth,
+                constraints.maxHeight,
+              );
+              return Container(
+                color: Colors.black,
+                child: AnimatedSwitcher(
+                  duration: const Duration(milliseconds: 300),
+                  transitionBuilder:
+                      (Widget child, Animation<double> animation) {
+                        return FadeTransition(opacity: animation, child: child);
+                      },
+                  child: GestureDetector(
+                    key: ValueKey(_selectedRegion ?? 'national_map'),
+                    onDoubleTapDown: (details) {
+                      _lastDoubleTapLocalPos = details.localPosition;
+                    },
+                    onDoubleTap: _handleDoubleTapZoom,
+                    child: InteractiveViewer(
+                      transformationController: _mapTransformController,
+                      boundaryMargin: const EdgeInsets.all(80),
+                      minScale: MapZoomHelper.minScale,
+                      maxScale: MapZoomHelper.maxScale,
+                      panEnabled: true,
+                      scaleEnabled: true,
+                      child: Center(
+                        child: Padding(
+                          padding: EdgeInsets.all(
+                            _selectedRegion == null ? 0 : 18.0,
+                          ),
+                          child: AspectRatio(
+                            aspectRatio: mapAspectRatio,
+                            child: Stack(
+                              fit: StackFit.expand,
+                              children: [
+                                Image.asset(
+                                  currentMapAsset,
+                                  fit: BoxFit.contain,
+                                  errorBuilder: (context, error, stackTrace) {
+                                    return _buildMissingAssetGuide(
+                                      currentMapAsset,
+                                    );
+                                  },
+                                ),
+                                if (_selectedRegion == null)
+                                  ...AppPresets.regions.map((region) {
+                                    final alignment =
+                                        AppPresets
+                                            .regionBadgeAlignments[region] ??
+                                        Alignment.center;
+                                    final count = counts[region] ?? 0;
+                                    return Align(
+                                      alignment: alignment,
+                                      child: _buildMapBadge(region, count),
+                                    );
+                                  })
+                                else if (subRegionCoords.isNotEmpty)
+                                  ...subRegionCoords.entries.map((entry) {
+                                    final subName = entry.key;
+                                    final coord = entry.value;
+                                    final count = subCounts[subName] ?? 0;
+                                    final isSelected =
+                                        _selectedSubRegion == subName;
+                                    final isDimmed =
+                                        _selectedSubRegion != null &&
+                                        !isSelected;
+                                    return Align(
+                                      alignment: Alignment(coord.x, coord.y),
+                                      child: _buildSubRegionBadge(
+                                        name: subName,
+                                        count: count,
+                                        isSelected: isSelected,
+                                        isDimmed: isDimmed,
+                                      ),
+                                    );
+                                  }),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              );
+            },
+          ),
+        ),
+
+        // ==================== [2. 상단 상태 바 & 우측 확대/축소 컨트롤] ====================
+        Positioned(
+          top: 12,
+          left: 16,
+          right: 16,
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              if (_selectedRegion != null)
+                Flexible(
+                  child: Wrap(
+                    spacing: 8,
+                    runSpacing: 6,
+                    children: [
+                      ElevatedButton.icon(
+                        style: ElevatedButton.styleFrom(
+                          backgroundColor: Colors.white,
+                          foregroundColor: Colors.black,
+                          elevation: 3,
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 12,
+                            vertical: 8,
+                          ),
+                        ),
+                        onPressed: () => _selectRegion(null),
+                        icon: const Icon(Icons.arrow_back, size: 17),
+                        label: Text(
+                          _selectedSubRegion == null
+                              ? '전국 지도 ($_selectedRegion)'
+                              : '$_selectedRegion · $_selectedSubRegion',
+                          style: const TextStyle(
+                            fontWeight: FontWeight.bold,
+                            fontSize: 13,
+                          ),
+                        ),
+                      ),
+                      if (_selectedSubRegion != null)
+                        ElevatedButton(
+                          style: ElevatedButton.styleFrom(
+                            backgroundColor: const Color(0xFFD9541E),
+                            foregroundColor: Colors.white,
+                            elevation: 3,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 8,
+                            ),
+                          ),
+                          onPressed: () => _selectSubRegion(null),
+                          child: Text(
+                            '$_selectedRegion 전체 보기',
+                            style: const TextStyle(
+                              fontWeight: FontWeight.bold,
+                              fontSize: 12,
+                            ),
+                          ),
+                        ),
+                    ],
+                  ),
+                )
+              else
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 14,
+                    vertical: 8,
+                  ),
+                  decoration: BoxDecoration(
+                    color: Colors.black.withValues(alpha: 0.75),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: Colors.white24),
+                  ),
+                  child: Text(
+                    '🗺️ 전국 저장 장소 총 ${widget.placeItems.length}곳 (지역 배지 터치)',
+                    style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              Container(
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.94),
+                  borderRadius: BorderRadius.circular(14),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Colors.black26,
+                      blurRadius: 6,
+                      offset: Offset(0, 2),
+                    ),
+                  ],
+                ),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: '확대',
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.add, size: 20),
+                      onPressed: _zoomIn,
+                    ),
+                    const Divider(height: 1, thickness: 1),
+                    IconButton(
+                      tooltip: '축소',
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.remove, size: 20),
+                      onPressed: _zoomOut,
+                    ),
+                    const Divider(height: 1, thickness: 1),
+                    IconButton(
+                      tooltip: '지도 배율 초기화',
+                      visualDensity: VisualDensity.compact,
+                      icon: const Icon(Icons.center_focus_weak, size: 19),
+                      onPressed: () {
+                        setState(() {
+                          _mapTransformController.value = Matrix4.identity();
+                        });
+                      },
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+        ),
+
+        // ==================== [3. 하단 슬라이드 시트 (드래그 및 제어 개선)] ====================
+        DraggableScrollableSheet(
+          controller: _sheetController,
+          initialChildSize: 0.28,
+          minChildSize: 0.18,
+          maxChildSize: 0.85,
+          snap: true, // 에뮬레이터/모바일 터치 드래그 감도를 높이기 위해 snap 활성화 및 스냅포인트 지정
+          snapSizes: const [0.28, 0.55, 0.85],
+          builder: (context, scrollController) {
+            return Container(
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+                boxShadow: [
+                  BoxShadow(
+                    color: Colors.black26,
+                    blurRadius: 12,
+                    offset: Offset(0, -3),
+                  ),
+                ],
+              ),
+              child: CustomScrollView(
+                controller: scrollController,
+                slivers: [
+                  SliverToBoxAdapter(
+                    child: Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Center(
+                            child: Container(
+                              width: 42,
+                              height: 4,
+                              decoration: BoxDecoration(
+                                color: Colors.grey.shade300,
+                                borderRadius: BorderRadius.circular(2),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 12),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                            children: [
+                              Text(
+                                _selectedRegion == null
+                                    ? '전국 저장 장소 (${filteredItems.length})'
+                                    : _selectedSubRegion == null
+                                        ? '$_selectedRegion 저장 장소 (${filteredItems.length})'
+                                        : '$_selectedRegion · $_selectedSubRegion (${filteredItems.length})',
+                                style: const TextStyle(
+                                  fontSize: 16,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                              if (_selectedRegion != null)
+                                TextButton(
+                                  onPressed: () => _selectRegion(null),
+                                  child: const Text('전체 지역 초기화'),
+                                ),
+                            ],
+                          ),
+                          const SizedBox(height: 6),
+                          TextField(
+                            controller: _searchCtrl,
+                            onChanged: (val) =>
+                                setState(() => _sheetSearchQuery = val),
+                            decoration: InputDecoration(
+                              hintText: '장소 이름, 구/시·군, 메모, #태그 검색...',
+                              prefixIcon: const Icon(Icons.search, size: 20),
+                              suffixIcon: _sheetSearchQuery.isNotEmpty
+                                  ? IconButton(
+                                      icon: const Icon(Icons.clear, size: 18),
+                                      onPressed: () {
+                                        _searchCtrl.clear();
+                                        setState(() => _sheetSearchQuery = '');
+                                      },
+                                    )
+                                  : null,
+                              filled: true,
+                              fillColor: Colors.grey.shade100,
+                              isDense: true,
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
+                              ),
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: BorderSide.none,
+                              ),
+                            ),
+                          ),
+                          const SizedBox(height: 10),
+                          SizedBox(
+                            height: 36,
+                            child: ListView(
+                              scrollDirection: Axis.horizontal,
+                              children: [
+                                _buildRegionFilterChip(
+                                  label: '전국 전체 (${widget.placeItems.length})',
+                                  isSelected: _selectedRegion == null,
+                                  onTap: () => _selectRegion(null),
+                                ),
+                                const SizedBox(width: 6),
+                                ...AppPresets.regions.map((region) {
+                                  final count = counts[region] ?? 0;
+                                  return Padding(
+                                    padding: const EdgeInsets.only(right: 6),
+                                    child: _buildRegionFilterChip(
+                                      label: '$region $count',
+                                      isSelected: _selectedRegion == region,
+                                      hasItems: count > 0,
+                                      onTap: () => _selectRegion(region),
+                                    ),
+                                  );
+                                }),
+                              ],
+                            ),
+                          ),
+                          if (_selectedRegion != null &&
+                              subRegionList.isNotEmpty) ...[
+                            const SizedBox(height: 8),
+                            SizedBox(
+                              height: 34,
+                              child: ListView(
+                                scrollDirection: Axis.horizontal,
+                                children: [
+                                  _buildSubRegionFilterChip(
+                                    label: '$_selectedRegion 전체',
+                                    isSelected: _selectedSubRegion == null,
+                                    onTap: () => _selectSubRegion(null),
+                                  ),
+                                  const SizedBox(width: 6),
+                                  ...subRegionList.map((sub) {
+                                    final subCount = subCounts[sub] ?? 0;
+                                    return Padding(
+                                      padding: const EdgeInsets.only(right: 6),
+                                      child: _buildSubRegionFilterChip(
+                                        label: subCount > 0
+                                            ? '$sub $subCount'
+                                            : sub,
+                                        isSelected: _selectedSubRegion == sub,
+                                        hasItems: subCount > 0,
+                                        onTap: () => _selectSubRegion(sub),
+                                      ),
+                                    );
+                                  }),
+                                ],
+                              ),
+                            ),
+                          ],
+                          const SizedBox(height: 6),
+                          const Divider(height: 1),
+                        ],
+                      ),
+                    ),
+                  ),
+                  if (filteredItems.isEmpty)
+                    SliverFillRemaining(
+                      hasScrollBody: false,
+                      child: Center(
+                        child: Padding(
+                          padding: const EdgeInsets.all(24),
+                          child: Text(
+                            _selectedRegion == null
+                                ? '저장된 장소가 없습니다.'
+                                : '$_selectedRegion 지역에 저장된 장소가 없습니다.\n홈 화면에서 새 장소를 추가해 보세요!',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(color: Colors.grey.shade600),
+                          ),
+                        ),
+                      ),
+                    )
+                  else
+                    SliverList(
+                      delegate: SliverChildBuilderDelegate((context, index) {
+                        final item = filteredItems[index];
+                        return Material(
+                          color: Colors.white,
+                          child: ListTile(
+                            onTap: () => widget.onItemTap(item),
+                            contentPadding: const EdgeInsets.symmetric(
+                              horizontal: 20,
+                              vertical: 6,
+                            ),
+                            leading: Container(
+                              width: 46,
+                              height: 46,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFF4F6F8),
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: Colors.grey.shade300),
+                              ),
+                              child: const Icon(
+                                Icons.place,
+                                color: Colors.black87,
+                              ),
+                            ),
+                            title: Text(
+                              item.title,
+                              style: const TextStyle(
+                                fontWeight: FontWeight.bold,
+                                fontSize: 15,
+                              ),
+                            ),
+                            subtitle: Text(
+                              '${item.displayLocation} · ${item.tags.join(" ")} · ${item.memoOrPrice}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: TextStyle(
+                                fontSize: 12,
+                                color: Colors.grey.shade700,
+                              ),
+                            ),
+                            trailing: const Icon(
+                              Icons.chevron_right,
+                              color: Colors.grey,
+                            ),
+                          ),
+                        );
+                      }, childCount: filteredItems.length),
+                    ),
+                ],
+              ),
+            );
+          },
+        ),
+      ],
+    );
+  }
+
+  // 시·도 상세 지도 위 하위 구/시·군 배지 (선택 시 오렌지 강조 + 확대, 주변 구는 반투명 톤다운)
+  Widget _buildSubRegionBadge({
+    required String name,
+    required int count,
+    required bool isSelected,
+    required bool isDimmed,
+  }) {
+    final bool hasItems = count > 0;
+    final shortName = name.endsWith('구') && name.length >= 3
+        ? name.substring(0, name.length - 1)
+        : name;
+
+    return GestureDetector(
+      onTap: () => _selectSubRegion(name),
+      child: AnimatedOpacity(
+        duration: const Duration(milliseconds: 220),
+        opacity: isDimmed ? 0.30 : 1.0,
+        child: AnimatedScale(
+          duration: const Duration(milliseconds: 220),
+          scale: isSelected ? 1.24 : 1.0,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 220),
+            padding: EdgeInsets.symmetric(
+              horizontal: isSelected ? 8 : 5.5,
+              vertical: isSelected ? 3.5 : 2.5,
+            ),
+            decoration: BoxDecoration(
+              color: isSelected
+                  ? const Color(0xFFD9541E)
+                  : (hasItems
+                        ? const Color(0xFF111111)
+                        : Colors.white.withValues(alpha: 0.88)),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(
+                color: isSelected
+                    ? Colors.white
+                    : (hasItems ? const Color(0xFFD9541E) : Colors.black45),
+                width: isSelected ? 1.8 : (hasItems ? 1.3 : 0.8),
+              ),
+              boxShadow: [
+                if (isSelected)
+                  BoxShadow(
+                    color: const Color(0xFFD9541E).withValues(alpha: 0.55),
+                    blurRadius: 10,
+                    spreadRadius: 1,
+                  )
+                else if (hasItems)
+                  const BoxShadow(
+                    color: Colors.black45,
+                    blurRadius: 4,
+                    offset: Offset(0, 1.5),
+                  ),
+              ],
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  isSelected ? name : shortName,
+                  style: TextStyle(
+                    fontSize: isSelected ? 10.5 : 9.5,
+                    fontWeight: isSelected || hasItems
+                        ? FontWeight.w800
+                        : FontWeight.w600,
+                    color: isSelected || hasItems
+                        ? Colors.white
+                        : Colors.black87,
+                  ),
+                ),
+                if (hasItems) ...[
+                  const SizedBox(width: 2.5),
+                  Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 3.5,
+                      vertical: 0.5,
+                    ),
+                    decoration: BoxDecoration(
+                      color: isSelected ? Colors.white : const Color(0xFFD9541E),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      '$count',
+                      style: TextStyle(
+                        fontSize: 8.5,
+                        fontWeight: FontWeight.w900,
+                        color: isSelected
+                            ? const Color(0xFFD9541E)
+                            : Colors.white,
+                      ),
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSubRegionFilterChip({
+    required String label,
+    required bool isSelected,
+    bool hasItems = true,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 11),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: isSelected
+              ? const Color(0xFFD9541E)
+              : (hasItems ? const Color(0xFFF3EEE3) : Colors.grey.shade100),
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(
+            color: isSelected
+                ? const Color(0xFFD9541E)
+                : (hasItems ? const Color(0xFFE0D6C6) : Colors.grey.shade300),
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 11.5,
+            fontWeight: isSelected || hasItems
+                ? FontWeight.w700
+                : FontWeight.w500,
+            color: isSelected
+                ? Colors.white
+                : (hasItems ? const Color(0xFF111111) : Colors.grey.shade600),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMapBadge(String region, int count) {
+    final bool hasItems = count > 0;
+    return GestureDetector(
+      onTap: () => _selectRegion(region, expandSheet: true),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3.5),
+        decoration: BoxDecoration(
+          color: hasItems
+              ? const Color(0xFF1E1E1E)
+              : Colors.white.withOpacity(0.82),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: hasItems ? Colors.amberAccent : Colors.black38,
+            width: hasItems ? 1.5 : 1.0,
+          ),
+          boxShadow: [
+            if (hasItems)
+              const BoxShadow(
+                color: Colors.black45,
+                blurRadius: 4,
+                offset: Offset(0, 2),
+              ),
+          ],
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Text(
+              region,
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: hasItems ? FontWeight.w800 : FontWeight.w600,
+                color: hasItems ? Colors.white : Colors.black87,
+              ),
+            ),
+            if (hasItems) ...[
+              const SizedBox(width: 3),
+              Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 4,
+                  vertical: 0.5,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.amberAccent,
+                  borderRadius: BorderRadius.circular(8),
+                ),
+                child: Text(
+                  '$count',
+                  style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w900,
+                    color: Colors.black,
+                  ),
+                ),
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildRegionFilterChip({
+    required String label,
+    required bool isSelected,
+    bool hasItems = true,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12),
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: isSelected
+              ? Colors.black
+              : (hasItems ? Colors.grey.shade200 : Colors.grey.shade100),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: isSelected ? Colors.black : Colors.grey.shade300,
+          ),
+        ),
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 12,
+            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
+            color: isSelected
+                ? Colors.white
+                : (hasItems ? Colors.black87 : Colors.grey.shade500),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildMissingAssetGuide(String assetPath) {
+    return Center(
+      child: Container(
+        margin: const EdgeInsets.all(24),
+        padding: const EdgeInsets.all(16),
+        decoration: BoxDecoration(
+          color: Colors.grey.shade900, // 👈 요청하신 Colors.grey.shade900 반영 완료
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: Colors.white24),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Icon(
+              Icons.image_not_supported_outlined,
+              color: Colors.amberAccent,
+              size: 40,
+            ),
+            const SizedBox(height: 10),
+            Text(
+              '지도 이미지를 찾을 수 없습니다:\n$assetPath',
+              textAlign: TextAlign.center,
+              style: const TextStyle(
+                color: Colors.white,
+                fontWeight: FontWeight.bold,
+                fontSize: 13,
+              ),
+            ),
+            const SizedBox(height: 8),
+            const Text(
+              'assets/maps/ 폴더에 영문 파일명으로 이미지가 잘 들어 있는지 확인해 주세요.',
+              textAlign: TextAlign.center,
+              style: TextStyle(color: Colors.white70, fontSize: 11),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
