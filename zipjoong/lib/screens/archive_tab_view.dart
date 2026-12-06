@@ -57,11 +57,16 @@ class _ArchiveTabViewState extends State<ArchiveTabView> {
       children: [
         // 상단 도장깨기 요약 헤더
         Container(
-          margin: const EdgeInsets.fromLTRB(16, 14, 16, 10),
+          margin: const EdgeInsets.fromLTRB(16, 12, 16, 10),
           padding: const EdgeInsets.all(18),
           decoration: BoxDecoration(
-            color: const Color(0xFFF3EEE3),
-            borderRadius: BorderRadius.circular(18),
+            gradient: const LinearGradient(
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+              colors: [Color(0xFFF6F1E6), Color(0xFFEDE5D5)],
+            ),
+            borderRadius: BorderRadius.circular(20),
+            border: Border.all(color: const Color(0xFFE3D9C8)),
           ),
           child: Row(
             children: [
