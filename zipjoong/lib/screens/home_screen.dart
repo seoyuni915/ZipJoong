@@ -388,115 +388,105 @@ class _HomeScreenState extends State<HomeScreen> {
       floatingActionButton: _currentTabIndex == 0
           ? FloatingActionButton.extended(
               onPressed: () => _openAddLinkBottomSheet(),
-              backgroundColor: const Color(0xFF111111),
+              backgroundColor: const Color(0xFFFF6F0F),
               foregroundColor: Colors.white,
-              elevation: 4,
+              elevation: 2,
+              highlightElevation: 4,
               shape: const StadiumBorder(),
-              icon: Container(
-                width: 24,
-                height: 24,
-                decoration: const BoxDecoration(
-                  color: Color(0xFFD9541E),
-                  shape: BoxShape.circle,
-                ),
-                child: const Icon(Icons.add, size: 16, color: Colors.white),
-              ),
+              icon: const Icon(Icons.add, size: 20),
               label: const Text(
                 '링크 추가',
                 style: TextStyle(
-                  fontWeight: FontWeight.w800,
+                  fontSize: 14.5,
+                  fontWeight: FontWeight.w700,
                   letterSpacing: -0.2,
                 ),
               ),
             )
           : null,
       bottomNavigationBar: Container(
-        decoration: BoxDecoration(
+        clipBehavior: Clip.hardEdge,
+        decoration: const BoxDecoration(
           color: Colors.white,
-          border: const Border(
-            top: BorderSide(color: Color(0xFFEAE4D8), width: 1),
+          border: Border(
+            top: BorderSide(color: Color(0xFFF2F4F6), width: 1),
           ),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.05),
-              blurRadius: 14,
-              offset: const Offset(0, -4),
-            ),
-          ],
         ),
         child: BottomNavigationBar(
           currentIndex: _currentTabIndex,
-          onTap: (idx) => setState(() => _currentTabIndex = idx),
+          onTap: (idx) => setState(() {
+            _currentTabIndex = idx;
+            if (idx != 0 && _isSearching) {
+              _isSearching = false;
+              _searchQuery = '';
+            }
+          }),
           type: BottomNavigationBarType.fixed,
           elevation: 0,
           backgroundColor: Colors.white,
-          selectedItemColor: const Color(0xFF111111),
-          unselectedItemColor: const Color(0xFF8E887E),
+          selectedItemColor: const Color(0xFF191F28),
+          unselectedItemColor: const Color(0xFFB0B8C1),
           selectedLabelStyle: const TextStyle(
-            fontWeight: FontWeight.w800,
+            fontWeight: FontWeight.w700,
             fontSize: 11,
           ),
           unselectedLabelStyle: const TextStyle(
             fontWeight: FontWeight.w500,
             fontSize: 11,
           ),
-          items: [
-            _buildNavItem(Icons.home_outlined, Icons.home, '홈'),
-            _buildNavItem(Icons.location_on_outlined, Icons.location_on, '지도'),
-            _buildNavItem(
-              Icons.auto_awesome_outlined,
-              Icons.auto_awesome,
-              '오늘의 픽',
+          items: const [
+            BottomNavigationBarItem(
+              icon: Icon(Icons.home_outlined, size: 24),
+              activeIcon: Icon(Icons.home_rounded, size: 24),
+              label: '홈',
             ),
-            _buildNavItem(Icons.bookmark_border, Icons.bookmark, '보관함'),
-            _buildNavItem(Icons.person_outline, Icons.person, '마이페이지'),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.location_on_outlined, size: 24),
+              activeIcon: Icon(Icons.location_on_rounded, size: 24),
+              label: '지도',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.auto_awesome_outlined, size: 23),
+              activeIcon: Icon(Icons.auto_awesome_rounded, size: 23),
+              label: '오늘의 픽',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.bookmark_border_rounded, size: 24),
+              activeIcon: Icon(Icons.bookmark_rounded, size: 24),
+              label: '보관함',
+            ),
+            BottomNavigationBarItem(
+              icon: Icon(Icons.person_outline_rounded, size: 24),
+              activeIcon: Icon(Icons.person_rounded, size: 24),
+              label: '마이',
+            ),
           ],
         ),
       ),
     );
   }
 
-  BottomNavigationBarItem _buildNavItem(
-    IconData icon,
-    IconData activeIcon,
-    String label,
-  ) {
-    return BottomNavigationBarItem(
-      icon: Padding(
-        padding: const EdgeInsets.only(bottom: 2),
-        child: Icon(icon, size: 22),
-      ),
-      activeIcon: Container(
-        margin: const EdgeInsets.only(bottom: 2),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 3),
-        decoration: BoxDecoration(
-          color: const Color(0xFFF3EEE3),
-          borderRadius: BorderRadius.circular(12),
-        ),
-        child: Icon(activeIcon, size: 20, color: const Color(0xFFD9541E)),
-      ),
-      label: label,
-    );
-  }
-
-  // 상단 앱바: 커스텀 브랜드 마크 + 둥근 필 검색바
+  // 상단 앱바: 당근/토스 스타일 심플 헤더 (검색은 홈 탭 전용)
   PreferredSizeWidget _buildAppBar() {
+    final isHomeTab = _currentTabIndex == 0;
+    final showSearchBar = isHomeTab && _isSearching;
+
     return AppBar(
-      titleSpacing: 18,
-      title: _isSearching
+      titleSpacing: 20,
+      title: showSearchBar
           ? Container(
               height: 40,
               padding: const EdgeInsets.symmetric(horizontal: 14),
               decoration: BoxDecoration(
-                color: const Color(0xFFF0ECE2),
-                borderRadius: BorderRadius.circular(20),
+                color: const Color(0xFFF2F4F6),
+                borderRadius: BorderRadius.circular(12),
               ),
               alignment: Alignment.center,
               child: TextField(
                 autofocus: true,
-                style: const TextStyle(fontSize: 14),
+                style: const TextStyle(fontSize: 14.5, color: Color(0xFF191F28)),
                 decoration: const InputDecoration(
-                  hintText: '제목, 지역, 구/시·군, 메모 검색...',
+                  hintText: '장소, 물건, 지역 검색',
                   filled: false,
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
@@ -507,85 +497,24 @@ class _HomeScreenState extends State<HomeScreen> {
                 onChanged: (val) => setState(() => _searchQuery = val),
               ),
             )
-          : Row(
-              children: [
-                Stack(
-                  clipBehavior: Clip.none,
-                  children: [
-                    Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF111111),
-                        borderRadius: BorderRadius.circular(9),
-                      ),
-                      child: const Icon(
-                        Icons.center_focus_strong,
-                        color: Colors.white,
-                        size: 18,
-                      ),
-                    ),
-                    Positioned(
-                      right: -2,
-                      top: -2,
-                      child: Container(
-                        width: 9,
-                        height: 9,
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFD9541E),
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: const Color(0xFFFAF8F4),
-                            width: 1.5,
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(width: 10),
-                const Text(
-                  '집중',
-                  style: TextStyle(
-                    fontWeight: FontWeight.w900,
-                    fontSize: 21,
-                    letterSpacing: -0.6,
-                    color: Color(0xFF111111),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 7,
-                    vertical: 2.5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF3EEE3),
-                    borderRadius: BorderRadius.circular(6),
-                  ),
-                  child: const Text(
-                    'CURATION',
-                    style: TextStyle(
-                      fontSize: 9.5,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.8,
-                      color: Color(0xFF7A6F62),
-                    ),
-                  ),
-                ),
-              ],
+          : const Text(
+              '집중',
+              style: TextStyle(
+                fontWeight: FontWeight.w800,
+                fontSize: 22,
+                letterSpacing: -0.6,
+                color: Color(0xFF191F28),
+              ),
             ),
       actions: [
-        Padding(
-          padding: const EdgeInsets.only(right: 12),
-          child: IconButton(
-            tooltip: '검색',
-            style: IconButton.styleFrom(
-              backgroundColor: const Color(0xFFF0ECE2),
-              foregroundColor: const Color(0xFF111111),
-              fixedSize: const Size(38, 38),
+        if (isHomeTab) ...[
+          IconButton(
+            tooltip: showSearchBar ? '검색 닫기' : '검색',
+            icon: Icon(
+              showSearchBar ? Icons.close_rounded : Icons.search_rounded,
+              size: 24,
+              color: const Color(0xFF191F28),
             ),
-            icon: Icon(_isSearching ? Icons.close : Icons.search, size: 20),
             onPressed: () {
               setState(() {
                 _isSearching = !_isSearching;
@@ -593,275 +522,163 @@ class _HomeScreenState extends State<HomeScreen> {
               });
             },
           ),
-        ),
+          const SizedBox(width: 8),
+        ],
       ],
     );
   }
 
-  // ==================== [Tab 1: 홈 화면 (요약 스트립 + 2단 고정 칩 바 + 카드 피드)] ====================
+  // ==================== [Tab 1: 홈 화면 (당근 스타일 심플 2단 필터 + 리스트)] ====================
   Widget _buildHomeTab() {
     final items = _filteredHomeItems;
-    final activePlaces = _items
-        .where((e) => !e.isArchived && e.type == ItemType.place)
-        .length;
-    final activeItemsCount = _items
-        .where((e) => !e.isArchived && e.type == ItemType.item)
-        .length;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // 슬림 홈 요약 스트립 (검색 중에는 숨김)
-        if (!_isSearching)
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: const Color(0xFFF3EEE3),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: const Color(0xFFE7DFD0)),
-              ),
-              child: Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        width: 7,
-                        height: 7,
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFD9541E),
-                          shape: BoxShape.circle,
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text(
-                        '모아둔 장소 $activePlaces곳 · 위시 물건 $activeItemsCount개',
-                        style: const TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w700,
-                          color: Color(0xFF2B2620),
-                        ),
-                      ),
-                    ],
-                  ),
-                  GestureDetector(
-                    onTap: () => setState(() => _currentTabIndex = 2),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 9,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF111111),
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: const Text(
-                        '오늘의 픽 →',
-                        style: TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w700,
-                          color: Colors.white,
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
+    return Container(
+      color: Colors.white,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // 1단 대분류 칩 바
+          SizedBox(
+            height: 44,
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              children: [
+                _buildPrimaryChip(label: '전체', value: 'all'),
+                const SizedBox(width: 8),
+                _buildPrimaryChip(label: '장소', value: 'place'),
+                const SizedBox(width: 8),
+                _buildPrimaryChip(label: '물건', value: 'item'),
+              ],
             ),
           ),
 
-        // 1단 대분류 칩 바 (높이 고정: 46px)
-        SizedBox(
-          height: 46,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            children: [
-              _buildPrimaryChip(label: '전체', value: 'all'),
-              const SizedBox(width: 8),
-              _buildPrimaryChip(
-                label: '장소',
-                value: 'place',
-                icon: Icons.place_outlined,
-              ),
-              const SizedBox(width: 8),
-              _buildPrimaryChip(
-                label: '물건',
-                value: 'item',
-                icon: Icons.shopping_bag_outlined,
-              ),
-            ],
-          ),
-        ),
-
-        // 2단 세부 태그 칩 바 (높이 고정: 42px -> Layout Shift 완전 방지)
-        SizedBox(
-          height: 42,
-          child: ListView.separated(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 5),
-            itemCount: _currentAvailableTags.length,
-            separatorBuilder: (_, _) => const SizedBox(width: 6),
-            itemBuilder: (context, index) {
-              final tag = _currentAvailableTags[index];
-              final isSelected = _selectedSecondaryTag == tag;
-              return GestureDetector(
-                onTap: () => setState(() => _selectedSecondaryTag = tag),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 180),
-                  padding: const EdgeInsets.symmetric(horizontal: 13),
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: isSelected
-                        ? const Color(0xFFD9541E)
-                        : Colors.white,
-                    borderRadius: BorderRadius.circular(18),
-                    border: Border.all(
-                      color: isSelected
-                          ? const Color(0xFFD9541E)
-                          : const Color(0xFFE5DDD0),
-                    ),
-                  ),
-                  child: Text(
-                    tag,
-                    style: TextStyle(
-                      fontSize: 12.5,
-                      fontWeight: isSelected
-                          ? FontWeight.w700
-                          : FontWeight.w600,
-                      color: isSelected
-                          ? Colors.white
-                          : const Color(0xFF4A443C),
-                    ),
-                  ),
-                ),
-              );
-            },
-          ),
-        ),
-
-        const SizedBox(height: 6),
-
-        // 메인 카드 리스트 피드 영역
-        Expanded(
-          child: items.isEmpty
-              ? Center(
-                  child: Container(
-                    margin: const EdgeInsets.symmetric(horizontal: 28),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 24,
-                      vertical: 32,
-                    ),
+          // 2단 세부 태그 칩 바
+          SizedBox(
+            height: 40,
+            child: ListView.separated(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
+              itemCount: _currentAvailableTags.length,
+              separatorBuilder: (_, _) => const SizedBox(width: 6),
+              itemBuilder: (context, index) {
+                final tag = _currentAvailableTags[index];
+                final isSelected = _selectedSecondaryTag == tag;
+                return GestureDetector(
+                  onTap: () => setState(() => _selectedSecondaryTag = tag),
+                  child: AnimatedContainer(
+                    duration: const Duration(milliseconds: 160),
+                    padding: const EdgeInsets.symmetric(horizontal: 12),
+                    alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: const Color(0xFFEAE4D8)),
+                      color: isSelected
+                          ? const Color(0xFFFFF0E6)
+                          : const Color(0xFFF2F4F6),
+                      borderRadius: BorderRadius.circular(18),
                     ),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Container(
-                          width: 56,
-                          height: 56,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFF3EEE3),
-                            borderRadius: BorderRadius.circular(16),
-                          ),
-                          child: const Icon(
-                            Icons.inbox_outlined,
-                            size: 28,
-                            color: Color(0xFF6B6257),
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                        const Text(
-                          '조건에 맞는 저장 항목이 없어요',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.w800,
-                            color: Color(0xFF111111),
-                          ),
-                        ),
-                        const SizedBox(height: 6),
-                        Text(
-                          '우측 하단 [+ 링크 추가]로 가고 싶은 장소나\n사고 싶은 물건을 모아보세요.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontSize: 13,
-                            height: 1.45,
-                            color: Colors.grey.shade600,
-                          ),
-                        ),
-                      ],
+                    child: Text(
+                      tag,
+                      style: TextStyle(
+                        fontSize: 13,
+                        fontWeight: isSelected
+                            ? FontWeight.w700
+                            : FontWeight.w500,
+                        color: isSelected
+                            ? const Color(0xFFFF6F0F)
+                            : const Color(0xFF4E5968),
+                      ),
                     ),
                   ),
-                )
-              : ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(16, 4, 16, 96),
-                  itemCount: items.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 12),
-                  itemBuilder: (context, index) {
-                    return _buildFeedCard(items[index]);
-                  },
-                ),
-        ),
-      ],
+                );
+              },
+            ),
+          ),
+
+          const SizedBox(height: 6),
+          const Divider(height: 1, thickness: 1, color: Color(0xFFF2F4F6)),
+
+          // 메인 리스트 피드
+          Expanded(
+            child: items.isEmpty
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(32),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.inbox_rounded,
+                            size: 44,
+                            color: Colors.grey.shade300,
+                          ),
+                          const SizedBox(height: 12),
+                          const Text(
+                            '저장된 항목이 없어요',
+                            style: TextStyle(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
+                              color: Color(0xFF333D4B),
+                            ),
+                          ),
+                          const SizedBox(height: 6),
+                          const Text(
+                            '아래 링크 추가 버튼으로\n가고 싶은 곳이나 사고 싶은 물건을 모아보세요',
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: 13.5,
+                              height: 1.5,
+                              color: Color(0xFF8B95A1),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : ListView.separated(
+                    padding: const EdgeInsets.only(top: 4, bottom: 104),
+                    itemCount: items.length,
+                    separatorBuilder: (_, _) => const Divider(
+                      height: 1,
+                      thickness: 1,
+                      indent: 20,
+                      endIndent: 20,
+                      color: Color(0xFFF2F4F6),
+                    ),
+                    itemBuilder: (context, index) {
+                      return _buildFeedCard(items[index]);
+                    },
+                  ),
+          ),
+        ],
+      ),
     );
   }
 
-  // 1단 대분류 칩 위젯
+  // 1단 대분류 칩 위젯 (플랫)
   Widget _buildPrimaryChip({
     required String label,
     required String value,
-    IconData? icon,
   }) {
     final isSelected = _selectedPrimaryFilter == value;
     return GestureDetector(
       onTap: () => _onPrimaryFilterChanged(value),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
+        duration: const Duration(milliseconds: 160),
         padding: const EdgeInsets.symmetric(horizontal: 15),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF111111) : Colors.white,
+          color: isSelected
+              ? const Color(0xFF191F28)
+              : const Color(0xFFF2F4F6),
           borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: isSelected
-                ? const Color(0xFF111111)
-                : const Color(0xFFDCD3C4),
-            width: 1.1,
-          ),
-          boxShadow: [
-            if (isSelected)
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.10),
-                blurRadius: 6,
-                offset: const Offset(0, 2),
-              ),
-          ],
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (icon != null) ...[
-              Icon(
-                icon,
-                size: 15,
-                color: isSelected ? Colors.white : const Color(0xFF3E3830),
-              ),
-              const SizedBox(width: 5),
-            ],
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 13.5,
-                fontWeight: FontWeight.w800,
-                color: isSelected ? Colors.white : const Color(0xFF2B2620),
-              ),
-            ),
-          ],
+        child: Text(
+          label,
+          style: TextStyle(
+            fontSize: 13.5,
+            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+            color: isSelected ? Colors.white : const Color(0xFF4E5968),
+          ),
         ),
       ),
     );
@@ -870,25 +687,25 @@ class _HomeScreenState extends State<HomeScreen> {
   IconData _categoryIconData(String iconKey) {
     switch (iconKey) {
       case 'cafe':
-        return Icons.local_cafe_outlined;
+        return Icons.local_cafe_rounded;
       case 'restaurant':
-        return Icons.restaurant_outlined;
+        return Icons.restaurant_rounded;
       case 'exhibition':
-        return Icons.palette_outlined;
+        return Icons.palette_rounded;
       case 'travel':
-        return Icons.landscape_outlined;
+        return Icons.landscape_rounded;
       case 'tech':
-        return Icons.devices_other_outlined;
+        return Icons.devices_other_rounded;
       case 'fashion':
-        return Icons.checkroom_outlined;
+        return Icons.checkroom_rounded;
       case 'shopping':
-        return Icons.shopping_bag_outlined;
+        return Icons.shopping_bag_rounded;
       default:
-        return Icons.place_outlined;
+        return Icons.place_rounded;
     }
   }
 
-  // 에디토리얼 큐레이션 피드 카드
+  // 당근 스타일 깔끔한 세로 피드 리스트 아이템
   Widget _buildFeedCard(CurationItem item) {
     final isPlace = item.type == ItemType.place;
     final subLocation = item.displayLocation;
@@ -899,197 +716,122 @@ class _HomeScreenState extends State<HomeScreen> {
     );
     final platformStyle = CategoryVisualHelper.resolvePlatform(item.platform);
 
-    return Material(
-      color: Colors.white,
-      borderRadius: BorderRadius.circular(18),
-      child: InkWell(
-        onTap: () => _openItemDetailBottomSheet(item),
-        borderRadius: BorderRadius.circular(18),
-        child: Container(
-          padding: const EdgeInsets.all(14),
-          decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(color: const Color(0xFFEAE4D8)),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.035),
-                blurRadius: 10,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // 좌측 카테고리 맞춤 웜 그라데이션 썸네일 + 플랫폼 뱃지
-              Stack(
-                children: [
-                  Container(
-                    width: 86,
-                    height: 86,
+    return InkWell(
+      onTap: () => _openItemDetailBottomSheet(item),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // 좌측 플랫 썸네일
+            Stack(
+              children: [
+                Container(
+                  width: 84,
+                  height: 84,
+                  decoration: BoxDecoration(
+                    color: Color(visual.bgStartHex),
+                    borderRadius: BorderRadius.circular(14),
+                  ),
+                  child: Icon(
+                    _categoryIconData(visual.iconKey),
+                    size: 32,
+                    color: Color(visual.iconColorHex),
+                  ),
+                ),
+                Positioned(
+                  right: 6,
+                  bottom: 6,
+                  child: Container(
+                    padding: const EdgeInsets.all(4),
                     decoration: BoxDecoration(
-                      gradient: LinearGradient(
-                        begin: Alignment.topLeft,
-                        end: Alignment.bottomRight,
-                        colors: [
-                          Color(visual.bgStartHex),
-                          Color(visual.bgEndHex),
-                        ],
-                      ),
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(
-                        color: Colors.black.withValues(alpha: 0.05),
-                      ),
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(7),
                     ),
                     child: Icon(
-                      _categoryIconData(visual.iconKey),
-                      size: 34,
-                      color: Color(visual.iconColorHex),
+                      _getPlatformIcon(item.platform),
+                      size: 13,
+                      color: Color(platformStyle.accentHex),
                     ),
                   ),
-                  Positioned(
-                    right: 6,
-                    bottom: 6,
-                    child: Container(
-                      padding: const EdgeInsets.all(4.5),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(8),
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.08),
-                            blurRadius: 4,
-                            offset: const Offset(0, 1),
-                          ),
-                        ],
-                      ),
-                      child: Icon(
-                        _getPlatformIcon(item.platform),
-                        size: 13,
-                        color: Color(platformStyle.accentHex),
-                      ),
+                ),
+              ],
+            ),
+            const SizedBox(width: 16),
+
+            // 우측 텍스트 위계 (제목 -> 지역·시간 -> 가격/메모 -> 태그)
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    item.title,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 16,
+                      fontWeight: FontWeight.w600,
+                      height: 1.32,
+                      letterSpacing: -0.3,
+                      color: Color(0xFF191F28),
                     ),
                   ),
-                ],
-              ),
-              const SizedBox(width: 14),
-
-              // 우측 텍스트 정보 영역
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    // 1줄: 지역/온라인 · 상대 시간
-                    Row(
-                      children: [
-                        Icon(
-                          isPlace
-                              ? Icons.location_on_outlined
-                              : Icons.shopping_bag_outlined,
-                          size: 13,
-                          color: const Color(0xFFD9541E),
-                        ),
-                        const SizedBox(width: 3),
-                        Expanded(
-                          child: Text(
-                            '$subLocation · $relativeTime',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w600,
-                              color: Color(0xFF7B7266),
-                            ),
-                          ),
-                        ),
-                      ],
+                  const SizedBox(height: 4),
+                  Text(
+                    '$subLocation · $relativeTime',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 13,
+                      color: Color(0xFF8B95A1),
                     ),
-                    const SizedBox(height: 5),
-
-                    // 2줄: 제목
+                  ),
+                  if (item.memoOrPrice.isNotEmpty) ...[
+                    const SizedBox(height: 6),
                     Text(
-                      item.title,
-                      maxLines: 2,
+                      item.memoOrPrice,
+                      maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                        fontSize: 15.5,
-                        fontWeight: FontWeight.w800,
-                        height: 1.28,
-                        letterSpacing: -0.3,
-                        color: Color(0xFF111111),
+                      style: TextStyle(
+                        fontSize: isPlace ? 14 : 15,
+                        fontWeight: isPlace ? FontWeight.w500 : FontWeight.w700,
+                        color: const Color(0xFF191F28),
                       ),
                     ),
-                    const SizedBox(height: 7),
-
-                    // 3줄: 해시태그 칩
+                  ],
+                  if (item.tags.isNotEmpty) ...[
+                    const SizedBox(height: 8),
                     Wrap(
-                      spacing: 5,
+                      spacing: 6,
                       runSpacing: 4,
                       children: item.tags
                           .map(
                             (t) => Container(
                               padding: const EdgeInsets.symmetric(
-                                horizontal: 7.5,
+                                horizontal: 7,
                                 vertical: 2.5,
                               ),
                               decoration: BoxDecoration(
-                                color: const Color(0xFFF3EEE3),
-                                borderRadius: BorderRadius.circular(7),
+                                color: const Color(0xFFF2F4F6),
+                                borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
                                 t,
                                 style: const TextStyle(
-                                  fontSize: 11,
-                                  fontWeight: FontWeight.w700,
-                                  color: Color(0xFF473F37),
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w500,
+                                  color: Color(0xFF6B7684),
                                 ),
                               ),
                             ),
                           )
                           .toList(),
                     ),
-
-                    // 4줄: 강조 텍스트 (장소=한 줄 메모 / 물건=가격·예산)
-                    if (item.memoOrPrice.isNotEmpty) ...[
-                      const SizedBox(height: 8),
-                      Container(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: isPlace ? 8 : 9,
-                          vertical: 4,
-                        ),
-                        decoration: BoxDecoration(
-                          color: isPlace
-                              ? const Color(0xFFFAF7F2)
-                              : const Color(0xFFF3EEE3),
-                          borderRadius: BorderRadius.circular(8),
-                          border: isPlace
-                              ? const Border(
-                                  left: BorderSide(
-                                    color: Color(0xFFD9541E),
-                                    width: 2.5,
-                                  ),
-                                )
-                              : null,
-                        ),
-                        child: Text(
-                          item.memoOrPrice,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12.5,
-                            fontWeight: isPlace
-                                ? FontWeight.w600
-                                : FontWeight.w800,
-                            color: const Color(0xFF1D1A17),
-                          ),
-                        ),
-                      ),
-                    ],
                   ],
-                ),
+                ],
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );
@@ -1106,7 +848,7 @@ class _HomeScreenState extends State<HomeScreen> {
     }
   }
 
-  // ==================== [카드 클릭 시: 상세 바텀시트] ====================
+  // ==================== [카드 클릭 시: 상세 바텀시트 (토스/당근 스타일)] ====================
   void _openItemDetailBottomSheet(CurationItem item) {
     final isPlace = item.type == ItemType.place;
     final platformStyle = CategoryVisualHelper.resolvePlatform(item.platform);
@@ -1115,50 +857,46 @@ class _HomeScreenState extends State<HomeScreen> {
       context: context,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(26)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
       builder: (ctx) {
         return SafeArea(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(22, 14, 22, 24),
+            padding: const EdgeInsets.fromLTRB(22, 12, 22, 24),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                // 상단 핸들바
                 Center(
                   child: Container(
-                    width: 44,
-                    height: 4.5,
+                    width: 40,
+                    height: 4,
                     decoration: BoxDecoration(
-                      color: const Color(0xFFDED7CA),
-                      borderRadius: BorderRadius.circular(3),
+                      color: const Color(0xFFE5E8EB),
+                      borderRadius: BorderRadius.circular(2),
                     ),
                   ),
                 ),
                 const SizedBox(height: 18),
 
-                // 구분 뱃지 & 수정/삭제 버튼
                 Row(
                   mainAxisAlignment: MainAxisAlignment.spaceBetween,
                   children: [
                     Container(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 11,
+                        horizontal: 10,
                         vertical: 5,
                       ),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFF3EEE3),
-                        borderRadius: BorderRadius.circular(12),
+                        color: const Color(0xFFF2F4F6),
+                        borderRadius: BorderRadius.circular(8),
                       ),
                       child: Text(
-                        isPlace
-                            ? '📍 장소 · ${item.displayLocation}'
-                            : '🛍️ 물건 · 온라인',
+                        isPlace ? item.displayLocation : '온라인 물건',
                         style: const TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w800,
-                          color: Color(0xFF111111),
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF4E5968),
                         ),
                       ),
                     ),
@@ -1167,24 +905,23 @@ class _HomeScreenState extends State<HomeScreen> {
                       children: [
                         IconButton(
                           tooltip: '항목 수정',
-                          style: IconButton.styleFrom(
-                            backgroundColor: const Color(0xFFF5F2EB),
-                            foregroundColor: const Color(0xFF111111),
+                          icon: const Icon(
+                            Icons.edit_outlined,
+                            size: 20,
+                            color: Color(0xFF4E5968),
                           ),
-                          icon: const Icon(Icons.edit_outlined, size: 19),
                           onPressed: () {
                             Navigator.pop(ctx);
                             _openAddLinkBottomSheet(editingItem: item);
                           },
                         ),
-                        const SizedBox(width: 6),
                         IconButton(
                           tooltip: '삭제',
-                          style: IconButton.styleFrom(
-                            backgroundColor: const Color(0xFFFDF0EE),
-                            foregroundColor: const Color(0xFFC93B2B),
+                          icon: const Icon(
+                            Icons.delete_outline_rounded,
+                            size: 20,
+                            color: Color(0xFFF04452),
                           ),
-                          icon: const Icon(Icons.delete_outline, size: 19),
                           onPressed: () {
                             Navigator.pop(ctx);
                             _deleteItem(item);
@@ -1194,23 +931,33 @@ class _HomeScreenState extends State<HomeScreen> {
                     ),
                   ],
                 ),
-                const SizedBox(height: 12),
+                const SizedBox(height: 10),
 
-                // 제목
                 Text(
                   item.title,
                   style: const TextStyle(
-                    fontSize: 21,
-                    fontWeight: FontWeight.w900,
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
                     letterSpacing: -0.4,
-                    height: 1.25,
-                    color: Color(0xFF111111),
+                    height: 1.3,
+                    color: Color(0xFF191F28),
                   ),
                 ),
-                const SizedBox(height: 10),
 
-                // 태그 칩
+                if (item.memoOrPrice.isNotEmpty) ...[
+                  const SizedBox(height: 8),
+                  Text(
+                    item.memoOrPrice,
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF333D4B),
+                    ),
+                  ),
+                ],
+
                 if (item.tags.isNotEmpty) ...[
+                  const SizedBox(height: 12),
                   Wrap(
                     spacing: 6,
                     runSpacing: 6,
@@ -1219,85 +966,46 @@ class _HomeScreenState extends State<HomeScreen> {
                           (tag) => Container(
                             padding: const EdgeInsets.symmetric(
                               horizontal: 9,
-                              vertical: 3.5,
+                              vertical: 4,
                             ),
                             decoration: BoxDecoration(
-                              color: const Color(0xFFF5F2EB),
+                              color: const Color(0xFFF2F4F6),
                               borderRadius: BorderRadius.circular(8),
                             ),
                             child: Text(
                               tag,
                               style: const TextStyle(
                                 fontSize: 12,
-                                fontWeight: FontWeight.w700,
-                                color: Color(0xFF473F37),
+                                fontWeight: FontWeight.w500,
+                                color: Color(0xFF4E5968),
                               ),
                             ),
                           ),
                         )
                         .toList(),
                   ),
-                  const SizedBox(height: 12),
                 ],
+                const SizedBox(height: 14),
 
-                // 메모 또는 가격
-                if (item.memoOrPrice.isNotEmpty) ...[
-                  Container(
-                    width: double.infinity,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 10,
-                    ),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFAF7F2),
-                      borderRadius: BorderRadius.circular(12),
-                      border: const Border(
-                        left: BorderSide(color: Color(0xFFD9541E), width: 3),
-                      ),
-                    ),
-                    child: Text(
-                      isPlace
-                          ? item.memoOrPrice
-                          : '예상 예산 · ${item.memoOrPrice}',
-                      style: const TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w700,
-                        color: Color(0xFF1D1A17),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 12),
-                ],
-
-                // 원본 URL 표시 + 플랫폼 뱃지
+                // 원본 URL 표시
                 Container(
                   width: double.infinity,
                   padding: const EdgeInsets.symmetric(
                     horizontal: 12,
-                    vertical: 10,
+                    vertical: 11,
                   ),
                   decoration: BoxDecoration(
-                    color: const Color(0xFFF5F2EB),
+                    color: const Color(0xFFF2F4F6),
                     borderRadius: BorderRadius.circular(12),
                   ),
                   child: Row(
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 3,
-                        ),
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          platformStyle.label,
-                          style: TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w800,
-                            color: Color(platformStyle.accentHex),
-                          ),
+                      Text(
+                        platformStyle.label,
+                        style: TextStyle(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w700,
+                          color: Color(platformStyle.accentHex),
                         ),
                       ),
                       const SizedBox(width: 8),
@@ -1306,18 +1014,17 @@ class _HomeScreenState extends State<HomeScreen> {
                           item.url,
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: Colors.grey.shade700,
+                          style: const TextStyle(
+                            fontSize: 12.5,
+                            color: Color(0xFF6B7684),
                           ),
                         ),
                       ),
                     ],
                   ),
                 ),
-                const SizedBox(height: 14),
+                const SizedBox(height: 12),
 
-                // [원본 링크 열기] 버튼 (실제 외부 브라우저/앱 연결)
                 SizedBox(
                   width: double.infinity,
                   height: 48,
@@ -1326,113 +1033,94 @@ class _HomeScreenState extends State<HomeScreen> {
                       Navigator.pop(ctx);
                       _launchOriginalUrl(item.url);
                     },
-                    icon: const Icon(Icons.open_in_new, size: 18),
+                    icon: const Icon(Icons.open_in_new_rounded, size: 18),
                     label: const Text(
                       '원본 링크 열기',
-                      style: TextStyle(fontWeight: FontWeight.w700),
+                      style: TextStyle(fontWeight: FontWeight.w600),
                     ),
                   ),
                 ),
                 const SizedBox(height: 14),
 
-                // [방문/구매 완료 및 평가(👍/👎)] 버튼
                 if (!item.isArchived) ...[
-                  Container(
-                    padding: const EdgeInsets.all(14),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFAF7F2),
-                      borderRadius: BorderRadius.circular(16),
-                      border: Border.all(color: const Color(0xFFEAE4D8)),
+                  Text(
+                    isPlace
+                        ? '다녀오셨다면 평가를 남겨 보관함에 기록해 보세요'
+                        : '구매하셨다면 평가를 남겨 보관함에 기록해 보세요',
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      color: Color(0xFF8B95A1),
                     ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          isPlace
-                              ? '방문하셨나요? 스탬프를 남기면 보관함과 지도에 기록됩니다.'
-                              : '구매하셨나요? 평가를 남기면 보관함에 기록됩니다.',
-                          style: const TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w600,
-                            color: Color(0xFF6B6257),
+                  ),
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: SizedBox(
+                          height: 48,
+                          child: ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFFFF6F0F),
+                              foregroundColor: Colors.white,
+                            ),
+                            onPressed: () {
+                              Navigator.pop(ctx);
+                              _evaluateAndArchiveItem(item, 'good');
+                            },
+                            child: const Text(
+                              '추천 완료',
+                              style: TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w700,
+                              ),
+                            ),
                           ),
                         ),
-                        const SizedBox(height: 10),
-                        Row(
-                          children: [
-                            Expanded(
-                              child: SizedBox(
-                                height: 44,
-                                child: ElevatedButton.icon(
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFF111111),
-                                    foregroundColor: Colors.white,
-                                  ),
-                                  onPressed: () {
-                                    Navigator.pop(ctx);
-                                    _evaluateAndArchiveItem(item, 'good');
-                                  },
-                                  icon: const Icon(
-                                    Icons.thumb_up_alt_outlined,
-                                    size: 17,
-                                  ),
-                                  label: const Text(
-                                    '👍 추천 완료',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: SizedBox(
+                          height: 48,
+                          child: ElevatedButton(
+                            style: ElevatedButton.styleFrom(
+                              backgroundColor: const Color(0xFFF2F4F6),
+                              foregroundColor: const Color(0xFF4E5968),
+                            ),
+                            onPressed: () {
+                              Navigator.pop(ctx);
+                              _evaluateAndArchiveItem(item, 'bad');
+                            },
+                            child: const Text(
+                              '아쉬웠어요',
+                              style: TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w600,
                               ),
                             ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: SizedBox(
-                                height: 44,
-                                child: ElevatedButton.icon(
-                                  style: ElevatedButton.styleFrom(
-                                    backgroundColor: const Color(0xFFEDE8DD),
-                                    foregroundColor: const Color(0xFF111111),
-                                  ),
-                                  onPressed: () {
-                                    Navigator.pop(ctx);
-                                    _evaluateAndArchiveItem(item, 'bad');
-                                  },
-                                  icon: const Icon(
-                                    Icons.thumb_down_alt_outlined,
-                                    size: 17,
-                                  ),
-                                  label: const Text(
-                                    '👎 아쉬움 완료',
-                                    style: TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            ),
-                          ],
+                          ),
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ] else ...[
                   SizedBox(
                     width: double.infinity,
                     height: 48,
-                    child: ElevatedButton.icon(
+                    child: ElevatedButton(
                       style: ElevatedButton.styleFrom(
-                        backgroundColor: const Color(0xFF111111),
+                        backgroundColor: const Color(0xFF191F28),
                         foregroundColor: Colors.white,
                       ),
                       onPressed: () {
                         Navigator.pop(ctx);
                         _restoreArchivedItem(item);
                       },
-                      icon: const Icon(Icons.replay, size: 18),
-                      label: const Text(
+                      child: const Text(
                         '홈 피드로 다시 꺼내기',
-                        style: TextStyle(fontWeight: FontWeight.w700),
+                        style: TextStyle(
+                          fontSize: 14.5,
+                          fontWeight: FontWeight.w700,
+                        ),
                       ),
                     ),
                   ),
@@ -1498,356 +1186,469 @@ class _HomeScreenState extends State<HomeScreen> {
 
             return ConstrainedBox(
               constraints: BoxConstraints(
-                minHeight: screenHeight * 0.75,
-                maxHeight: screenHeight * 0.92,
+                maxHeight: screenHeight * 0.88,
               ),
-              child: Padding(
-                padding: EdgeInsets.only(
-                  left: 28,
-                  right: 28,
-                  top: 20,
-                  bottom: MediaQuery.of(context).viewInsets.bottom + 28,
-                ),
-                child: SingleChildScrollView(
-                  child: Column(
-                    mainAxisSize: MainAxisSize.min,
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // 상단 핸들바
-                      Center(
-                        child: Container(
-                          width: 48,
-                          height: 5,
-                          decoration: BoxDecoration(
-                            color: Colors.grey.shade300,
-                            borderRadius: BorderRadius.circular(2.5),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-
-                      // 상단 타이틀 (공유 시연 여부 표시)
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              child: SafeArea(
+                top: false,
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    // 고정 상단 핸들 + 타이틀 헤더
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(20, 12, 12, 8),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text(
-                            isEditing
-                                ? '✏️ 항목 수정'
-                                : (sharedUrl != null
-                                      ? '🔗 외부 앱 공유 링크 빠르게 저장'
-                                      : '+ 새로운 링크 추가'),
-                            style: const TextStyle(
-                              fontSize: 22,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          IconButton(
-                            icon: const Icon(Icons.close, size: 26),
-                            onPressed: () => Navigator.pop(ctx),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 20),
-
-                      // 1. 대분류 선택 (장소 vs 물건 가변 스위치)
-                      Row(
-                        children: [
-                          Expanded(
-                            child: ChoiceChip(
-                              padding: const EdgeInsets.symmetric(vertical: 12),
-                              label: const Center(
-                                child: Text(
-                                  '📍 장소',
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                              selected: selectedType == ItemType.place,
-                              onSelected: (_) {
-                                setModalState(() {
-                                  selectedType = ItemType.place;
-                                  selectedTags
-                                    ..clear()
-                                    ..add(_placeTags.first);
-                                });
-                              },
-                            ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: ChoiceChip(
-                              padding: const EdgeInsets.symmetric(vertical: 12),
-                              label: const Center(
-                                child: Text(
-                                  '🛍️ 물건',
-                                  style: TextStyle(
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                              ),
-                              selected: selectedType == ItemType.item,
-                              onSelected: (_) {
-                                setModalState(() {
-                                  selectedType = ItemType.item;
-                                  selectedTags
-                                    ..clear()
-                                    ..add(_itemTags.first);
-                                });
-                              },
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 20),
-
-                      // 2. URL 입력 + [제목 자동 추출] 보조 버튼
-                      Row(
-                        children: [
-                          Expanded(
-                            child: TextField(
-                              controller: urlCtrl,
-                              decoration: const InputDecoration(
-                                labelText: '링크 (URL)',
-                                hintText: 'https://...',
-                                contentPadding: EdgeInsets.symmetric(
-                                  horizontal: 16,
-                                  vertical: 16,
-                                ),
-                                border: OutlineInputBorder(),
+                          Center(
+                            child: Container(
+                              width: 40,
+                              height: 4,
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFE5E8EB),
+                                borderRadius: BorderRadius.circular(2),
                               ),
                             ),
                           ),
-                          const SizedBox(width: 10),
-                          SizedBox(
-                            height: 52,
-                            child: OutlinedButton(
-                              onPressed: () {
-                                final rawUrl = urlCtrl.text.trim();
-                                if (rawUrl.isEmpty) {
-                                  urlCtrl.text =
-                                      'https://www.youtube.com/watch?v=demo';
-                                }
-                                setModalState(() {
-                                  titleCtrl.text = selectedType == ItemType.place
-                                      ? '연남동 숨은 파스타 맛집 정리'
-                                      : '로지텍 무선 기계식 키보드 추천';
-                                });
-                              },
-                              child: const Text('제목 자동추출'),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 18),
-
-                      // 3. 제목 입력
-                      TextField(
-                        controller: titleCtrl,
-                        decoration: const InputDecoration(
-                          labelText: '제목 (필수)',
-                          hintText: '저장할 장소나 물건 이름',
-                          contentPadding: EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 16,
-                          ),
-                          border: OutlineInputBorder(),
-                        ),
-                      ),
-                      const SizedBox(height: 22),
-
-                      // 4. 가변 영역: [장소]일 때만 2단계 지역 선택 (시·도 -> 구/시·군)
-                      if (selectedType == ItemType.place) ...[
-                        const Text(
-                          '지역 선택 (시·도)',
-                          style: TextStyle(
-                            fontSize: 15,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 10),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
-                          children: AppPresets.regions.map((region) {
-                            final isSelected = selectedRegion == region;
-                            return ChoiceChip(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                                vertical: 6,
-                              ),
-                              label: Text(
-                                region,
-                                style: const TextStyle(fontSize: 13),
-                              ),
-                              selected: isSelected,
-                              onSelected: (_) => setModalState(() {
-                                selectedRegion = region;
-                                selectedSubRegion = null;
-                              }),
-                            );
-                          }).toList(),
-                        ),
-                        const SizedBox(height: 14),
-                        Text(
-                          '세부 지역 ($selectedRegion 구/시·군)',
-                          style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.bold,
-                          ),
-                        ),
-                        const SizedBox(height: 8),
-                        SizedBox(
-                          height: 40,
-                          child: ListView(
-                            scrollDirection: Axis.horizontal,
+                          const SizedBox(height: 12),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.spaceBetween,
                             children: [
-                              Padding(
-                                padding: const EdgeInsets.only(right: 6),
-                                child: ChoiceChip(
-                                  label: const Text(
-                                    '선택 안 함',
-                                    style: TextStyle(fontSize: 12),
-                                  ),
-                                  selected: selectedSubRegion == null,
-                                  onSelected: (_) => setModalState(
-                                    () => selectedSubRegion = null,
-                                  ),
+                              Text(
+                                isEditing
+                                    ? '항목 수정'
+                                    : (sharedUrl != null
+                                          ? '공유 링크 빠르게 저장'
+                                          : '새로운 링크 추가'),
+                                style: const TextStyle(
+                                  fontSize: 19,
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -0.4,
+                                  color: Color(0xFF191F28),
                                 ),
                               ),
-                              ...RegionSubdivisions.getSubRegions(
-                                selectedRegion,
-                              ).map((sub) {
-                                final isSubSelected = selectedSubRegion == sub;
-                                return Padding(
-                                  padding: const EdgeInsets.only(right: 6),
-                                  child: ChoiceChip(
-                                    label: Text(
-                                      sub,
-                                      style: const TextStyle(fontSize: 12),
-                                    ),
-                                    selected: isSubSelected,
-                                    onSelected: (_) => setModalState(
-                                      () => selectedSubRegion = sub,
-                                    ),
-                                  ),
-                                );
-                              }),
+                              IconButton(
+                                tooltip: '닫기',
+                                icon: const Icon(
+                                  Icons.close_rounded,
+                                  size: 23,
+                                  color: Color(0xFF4E5968),
+                                ),
+                                onPressed: () => Navigator.pop(ctx),
+                              ),
                             ],
                           ),
-                        ),
-                        const SizedBox(height: 20),
-                      ],
+                        ],
+                      ),
+                    ),
 
-                      // 5. 세부 해시태그 선택 + 커스텀 태그 직접 추가
-                      Row(
-                        mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                        children: [
-                          const Text(
-                            '세부 태그 선택',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.bold,
-                            ),
-                          ),
-                          SizedBox(
-                            width: 180,
-                            child: TextField(
-                              controller: customTagCtrl,
-                              decoration: InputDecoration(
-                                hintText: '+ 새 태그 입력',
-                                isDense: true,
-                                contentPadding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 8,
+                    // 스크롤 입력 영역
+                    Flexible(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.fromLTRB(20, 6, 20, 16),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            // 1. 대분류 선택 (장소 vs 물건 플랫 토글)
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: ChoiceChip(
+                                    showCheckmark: false,
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 11,
+                                    ),
+                                    label: Center(
+                                      child: Text(
+                                        '장소',
+                                        style: TextStyle(
+                                          fontSize: 14.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: selectedType == ItemType.place
+                                              ? Colors.white
+                                              : const Color(0xFF4E5968),
+                                        ),
+                                      ),
+                                    ),
+                                    selected: selectedType == ItemType.place,
+                                    onSelected: (_) {
+                                      setModalState(() {
+                                        selectedType = ItemType.place;
+                                        selectedTags
+                                          ..clear()
+                                          ..add(_placeTags.first);
+                                      });
+                                    },
+                                  ),
                                 ),
-                                suffixIcon: IconButton(
-                                  icon: const Icon(Icons.add, size: 20),
-                                  onPressed: () {
-                                    final raw = customTagCtrl.text.trim();
-                                    if (raw.isEmpty) return;
-                                    final formatted = raw.startsWith('#')
-                                        ? raw
-                                        : '#$raw';
-                                    setState(() {
-                                      if (selectedType == ItemType.place &&
-                                          !_placeTags.contains(formatted)) {
-                                        _placeTags.add(formatted);
-                                      } else if (selectedType == ItemType.item &&
-                                          !_itemTags.contains(formatted)) {
-                                        _itemTags.add(formatted);
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: ChoiceChip(
+                                    showCheckmark: false,
+                                    padding: const EdgeInsets.symmetric(
+                                      vertical: 11,
+                                    ),
+                                    label: Center(
+                                      child: Text(
+                                        '물건',
+                                        style: TextStyle(
+                                          fontSize: 14.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: selectedType == ItemType.item
+                                              ? Colors.white
+                                              : const Color(0xFF4E5968),
+                                        ),
+                                      ),
+                                    ),
+                                    selected: selectedType == ItemType.item,
+                                    onSelected: (_) {
+                                      setModalState(() {
+                                        selectedType = ItemType.item;
+                                        selectedTags
+                                          ..clear()
+                                          ..add(_itemTags.first);
+                                      });
+                                    },
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 16),
+
+                            // 2. URL 입력 + [제목 자동추출] 보조 버튼 (높이 48px 정렬)
+                            Row(
+                              crossAxisAlignment: CrossAxisAlignment.center,
+                              children: [
+                                Expanded(
+                                  child: SizedBox(
+                                    height: 48,
+                                    child: TextField(
+                                      controller: urlCtrl,
+                                      style: const TextStyle(fontSize: 14),
+                                      decoration: const InputDecoration(
+                                        hintText: '링크 (https://...)',
+                                        contentPadding: EdgeInsets.symmetric(
+                                          horizontal: 14,
+                                          vertical: 13,
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                SizedBox(
+                                  height: 48,
+                                  child: OutlinedButton(
+                                    style: OutlinedButton.styleFrom(
+                                      padding: const EdgeInsets.symmetric(
+                                        horizontal: 12,
+                                      ),
+                                    ),
+                                    onPressed: () {
+                                      final rawUrl = urlCtrl.text.trim();
+                                      if (rawUrl.isEmpty) {
+                                        urlCtrl.text =
+                                            'https://www.youtube.com/watch?v=demo';
                                       }
-                                    });
-                                    _persistTags();
-                                    setModalState(() {
-                                      selectedTags.add(formatted);
-                                      customTagCtrl.clear();
-                                    });
+                                      setModalState(() {
+                                        titleCtrl.text =
+                                            selectedType == ItemType.place
+                                            ? '연남동 숨은 파스타 맛집 정리'
+                                            : '로지텍 무선 기계식 키보드 추천';
+                                      });
+                                    },
+                                    child: const Text(
+                                      '제목 자동추출',
+                                      style: TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w600,
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+
+                            // 3. 제목 입력
+                            TextField(
+                              controller: titleCtrl,
+                              style: const TextStyle(fontSize: 14.5),
+                              decoration: const InputDecoration(
+                                hintText: '제목 (필수) · 저장할 장소나 물건 이름',
+                                contentPadding: EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 13,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 18),
+
+                            // 4. 가변 영역: [장소]일 때만 2단계 지역 선택 (컴팩트 1줄 가로 스크롤)
+                            if (selectedType == ItemType.place) ...[
+                              const Text(
+                                '지역 선택 (시·도)',
+                                style: TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF333D4B),
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              SizedBox(
+                                height: 38,
+                                child: ListView.separated(
+                                  scrollDirection: Axis.horizontal,
+                                  itemCount: AppPresets.regions.length,
+                                  separatorBuilder: (_, _) =>
+                                      const SizedBox(width: 6),
+                                  itemBuilder: (context, index) {
+                                    final region = AppPresets.regions[index];
+                                    final isSelected = selectedRegion == region;
+                                    return ChoiceChip(
+                                      showCheckmark: false,
+                                      label: Text(
+                                        region,
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: isSelected
+                                              ? FontWeight.w700
+                                              : FontWeight.w500,
+                                          color: isSelected
+                                              ? Colors.white
+                                              : const Color(0xFF4E5968),
+                                        ),
+                                      ),
+                                      selected: isSelected,
+                                      onSelected: (_) => setModalState(() {
+                                        selectedRegion = region;
+                                        selectedSubRegion = null;
+                                      }),
+                                    );
                                   },
                                 ),
                               ),
-                            ),
-                          ),
-                        ],
-                      ),
-                      const SizedBox(height: 10),
-                      Wrap(
-                        spacing: 8,
-                        runSpacing: 8,
-                        children: currentTagPool.map((tag) {
-                          final isSelected = selectedTags.contains(tag);
-                          return FilterChip(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 8,
-                              vertical: 6,
-                            ),
-                            label: Text(
-                              tag,
-                              style: const TextStyle(fontSize: 13),
-                            ),
-                            selected: isSelected,
-                            onSelected: (val) {
-                              setModalState(() {
-                                if (val) {
-                                  selectedTags.add(tag);
-                                } else if (selectedTags.length > 1) {
-                                  selectedTags.remove(tag);
-                                }
-                              });
-                            },
-                          );
-                        }).toList(),
-                      ),
-                      const SizedBox(height: 20),
+                              const SizedBox(height: 12),
+                              Text(
+                                '세부 지역 ($selectedRegion 구/시·군)',
+                                style: const TextStyle(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: Color(0xFF333D4B),
+                                ),
+                              ),
+                              const SizedBox(height: 8),
+                              SizedBox(
+                                height: 38,
+                                child: ListView(
+                                  scrollDirection: Axis.horizontal,
+                                  children: [
+                                    Padding(
+                                      padding: const EdgeInsets.only(right: 6),
+                                      child: ChoiceChip(
+                                        showCheckmark: false,
+                                        label: Text(
+                                          '선택 안 함',
+                                          style: TextStyle(
+                                            fontSize: 12.5,
+                                            fontWeight:
+                                                selectedSubRegion == null
+                                                ? FontWeight.w700
+                                                : FontWeight.w500,
+                                            color: selectedSubRegion == null
+                                                ? Colors.white
+                                                : const Color(0xFF4E5968),
+                                          ),
+                                        ),
+                                        selected: selectedSubRegion == null,
+                                        onSelected: (_) => setModalState(
+                                          () => selectedSubRegion = null,
+                                        ),
+                                      ),
+                                    ),
+                                    ...RegionSubdivisions.getSubRegions(
+                                      selectedRegion,
+                                    ).map((sub) {
+                                      final isSubSelected =
+                                          selectedSubRegion == sub;
+                                      return Padding(
+                                        padding: const EdgeInsets.only(
+                                          right: 6,
+                                        ),
+                                        child: ChoiceChip(
+                                          showCheckmark: false,
+                                          label: Text(
+                                            sub,
+                                            style: TextStyle(
+                                              fontSize: 12.5,
+                                              fontWeight: isSubSelected
+                                                  ? FontWeight.w700
+                                                  : FontWeight.w500,
+                                              color: isSubSelected
+                                                  ? Colors.white
+                                                  : const Color(0xFF4E5968),
+                                            ),
+                                          ),
+                                          selected: isSubSelected,
+                                          onSelected: (_) => setModalState(
+                                            () => selectedSubRegion = sub,
+                                          ),
+                                        ),
+                                      );
+                                    }),
+                                  ],
+                                ),
+                              ),
+                              const SizedBox(height: 16),
+                            ],
 
-                      // 6. 가변 입력란: 장소=한 줄 메모 / 물건=가격·예산
-                      TextField(
-                        controller: memoOrPriceCtrl,
-                        decoration: InputDecoration(
-                          labelText: selectedType == ItemType.place
-                              ? '한 줄 메모 (예: 주말 웨이팅 필수)'
-                              : '가격 / 예산 (예: 155,000원)',
-                          contentPadding: const EdgeInsets.symmetric(
-                            horizontal: 16,
-                            vertical: 16,
-                          ),
-                          border: const OutlineInputBorder(),
+                            // 5. 세부 해시태그 선택 + 커스텀 태그 직접 추가
+                            Row(
+                              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                              children: [
+                                const Text(
+                                  '세부 태그 선택',
+                                  style: TextStyle(
+                                    fontSize: 13.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF333D4B),
+                                  ),
+                                ),
+                                SizedBox(
+                                  width: 170,
+                                  height: 36,
+                                  child: TextField(
+                                    controller: customTagCtrl,
+                                    style: const TextStyle(fontSize: 12.5),
+                                    decoration: InputDecoration(
+                                      hintText: '+ 새 태그 입력',
+                                      isDense: true,
+                                      contentPadding:
+                                          const EdgeInsets.symmetric(
+                                            horizontal: 10,
+                                            vertical: 8,
+                                          ),
+                                      suffixIcon: IconButton(
+                                        padding: EdgeInsets.zero,
+                                        constraints: const BoxConstraints(
+                                          minWidth: 32,
+                                          minHeight: 32,
+                                        ),
+                                        icon: const Icon(Icons.add, size: 18),
+                                        onPressed: () {
+                                          final raw = customTagCtrl.text.trim();
+                                          if (raw.isEmpty) return;
+                                          final formatted = raw.startsWith('#')
+                                              ? raw
+                                              : '#$raw';
+                                          setState(() {
+                                            if (selectedType ==
+                                                    ItemType.place &&
+                                                !_placeTags.contains(
+                                                  formatted,
+                                                )) {
+                                              _placeTags.add(formatted);
+                                            } else if (selectedType ==
+                                                    ItemType.item &&
+                                                !_itemTags.contains(
+                                                  formatted,
+                                                )) {
+                                              _itemTags.add(formatted);
+                                            }
+                                          });
+                                          _persistTags();
+                                          setModalState(() {
+                                            selectedTags.add(formatted);
+                                            customTagCtrl.clear();
+                                          });
+                                        },
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: currentTagPool.map((tag) {
+                                final isSelected = selectedTags.contains(tag);
+                                return FilterChip(
+                                  showCheckmark: false,
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 6,
+                                    vertical: 4,
+                                  ),
+                                  label: Text(
+                                    tag,
+                                    style: TextStyle(
+                                      fontSize: 12.5,
+                                      fontWeight: isSelected
+                                          ? FontWeight.w700
+                                          : FontWeight.w500,
+                                      color: isSelected
+                                          ? Colors.white
+                                          : const Color(0xFF4E5968),
+                                    ),
+                                  ),
+                                  selected: isSelected,
+                                  onSelected: (val) {
+                                    setModalState(() {
+                                      if (val) {
+                                        selectedTags.add(tag);
+                                      } else if (selectedTags.length > 1) {
+                                        selectedTags.remove(tag);
+                                      }
+                                    });
+                                  },
+                                );
+                              }).toList(),
+                            ),
+                            const SizedBox(height: 16),
+
+                            // 6. 가변 입력란: 장소=한 줄 메모 / 물건=가격·예산
+                            TextField(
+                              controller: memoOrPriceCtrl,
+                              style: const TextStyle(fontSize: 14),
+                              decoration: InputDecoration(
+                                hintText: selectedType == ItemType.place
+                                    ? '한 줄 메모 (예: 주말 웨이팅 필수)'
+                                    : '가격 / 예산 (예: 155,000원)',
+                                contentPadding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                  vertical: 13,
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                      const SizedBox(height: 28),
+                    ),
 
-                      // 7. 저장 버튼
-                      SizedBox(
+                    // 7. 하단 고정(sticky) 저장 버튼
+                    Container(
+                      decoration: const BoxDecoration(
+                        color: Colors.white,
+                        border: Border(
+                          top: BorderSide(color: Color(0xFFF2F4F6), width: 1),
+                        ),
+                      ),
+                      padding: EdgeInsets.fromLTRB(
+                        20,
+                        12,
+                        20,
+                        MediaQuery.of(context).viewInsets.bottom + 16,
+                      ),
+                      child: SizedBox(
                         width: double.infinity,
-                        height: 54,
+                        height: 52,
                         child: ElevatedButton(
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: Colors.black,
+                            backgroundColor: const Color(0xFFFF6F0F),
                             foregroundColor: Colors.white,
                             shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
+                              borderRadius: BorderRadius.circular(14),
                             ),
                           ),
                           onPressed: () {
@@ -1925,14 +1726,14 @@ class _HomeScreenState extends State<HomeScreen> {
                           child: Text(
                             isEditing ? '수정 저장' : '저장하기',
                             style: const TextStyle(
-                              fontSize: 17,
-                              fontWeight: FontWeight.bold,
+                              fontSize: 16,
+                              fontWeight: FontWeight.w700,
                             ),
                           ),
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
               ),
             );

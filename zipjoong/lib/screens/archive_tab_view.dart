@@ -21,7 +21,6 @@ class ArchiveTabView extends StatefulWidget {
 }
 
 class _ArchiveTabViewState extends State<ArchiveTabView> {
-  // 'all' | 'good' | 'bad' | 'place' | 'item'
   String _filter = 'all';
 
   List<CurationItem> get _filteredItems {
@@ -52,126 +51,98 @@ class _ArchiveTabViewState extends State<ArchiveTabView> {
         .length;
     final items = _filteredItems;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        // 상단 도장깨기 요약 헤더
-        Container(
-          margin: const EdgeInsets.fromLTRB(16, 12, 16, 10),
-          padding: const EdgeInsets.all(18),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [Color(0xFFF6F1E6), Color(0xFFEDE5D5)],
-            ),
-            borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: const Color(0xFFE3D9C8)),
-          ),
-          child: Row(
-            children: [
-              Container(
-                width: 48,
-                height: 48,
-                decoration: BoxDecoration(
-                  color: const Color(0xFF111111),
-                  borderRadius: BorderRadius.circular(14),
-                ),
-                child: const Icon(
-                  Icons.verified_outlined,
-                  color: Colors.white,
-                  size: 26,
-                ),
-              ),
-              const SizedBox(width: 14),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      '완료 스탬프 $total개 획득',
-                      style: const TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w800,
-                        color: Color(0xFF111111),
-                      ),
-                    ),
-                    const SizedBox(height: 3),
-                    Text(
-                      '👍 추천 $goodCount건  ·  👎 아쉬움 $badCount건',
-                      style: TextStyle(
-                        fontSize: 13,
-                        fontWeight: FontWeight.w600,
-                        color: Colors.grey.shade700,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-        ),
-
-        // 필터 칩 바
-        SizedBox(
-          height: 42,
-          child: ListView(
-            scrollDirection: Axis.horizontal,
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-            children: [
-              _buildFilterChip('전체', 'all'),
-              const SizedBox(width: 6),
-              _buildFilterChip('👍 추천', 'good'),
-              const SizedBox(width: 6),
-              _buildFilterChip('👎 아쉬움', 'bad'),
-              const SizedBox(width: 6),
-              _buildFilterChip('📍 방문 완료', 'place'),
-              const SizedBox(width: 6),
-              _buildFilterChip('🛍️ 구매 완료', 'item'),
-            ],
-          ),
-        ),
-        const SizedBox(height: 6),
-
-        // 완료 스탬프 기록 리스트
-        Expanded(
-          child: items.isEmpty
-              ? Center(
-                  child: Padding(
-                    padding: const EdgeInsets.all(24),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(
-                          Icons.bookmark_border,
-                          size: 48,
-                          color: Colors.grey.shade400,
-                        ),
-                        const SizedBox(height: 12),
-                        Text(
-                          total == 0
-                              ? '아직 찍은 완료 스탬프가 없어요.\n홈이나 지도에서 카드를 눌러 👍/👎 평가를 남겨보세요!'
-                              : '선택한 조건에 맞는 완료 기록이 없습니다.',
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            color: Colors.grey.shade600,
-                            height: 1.5,
-                          ),
-                        ),
-                      ],
-                    ),
+    return Container(
+      color: const Color(0xFFF2F4F6),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // 상단 요약 + 필터 영역 (토스 스타일 플랫 화이트 헤더)
+          Container(
+            color: Colors.white,
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '완료한 기록 $total개',
+                  style: const TextStyle(
+                    fontSize: 20,
+                    fontWeight: FontWeight.w700,
+                    letterSpacing: -0.4,
+                    color: Color(0xFF191F28),
                   ),
-                )
-              : ListView.separated(
-                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 28),
-                  itemCount: items.length,
-                  separatorBuilder: (_, _) => const SizedBox(height: 12),
-                  itemBuilder: (context, index) {
-                    return _buildStampCard(items[index]);
-                  },
                 ),
-        ),
-      ],
+                const SizedBox(height: 4),
+                Text(
+                  '추천 $goodCount건 · 아쉬움 $badCount건',
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    color: Color(0xFF8B95A1),
+                  ),
+                ),
+                const SizedBox(height: 14),
+                SizedBox(
+                  height: 36,
+                  child: ListView(
+                    scrollDirection: Axis.horizontal,
+                    children: [
+                      _buildFilterChip('전체', 'all'),
+                      const SizedBox(width: 6),
+                      _buildFilterChip('추천', 'good'),
+                      const SizedBox(width: 6),
+                      _buildFilterChip('아쉬움', 'bad'),
+                      const SizedBox(width: 6),
+                      _buildFilterChip('방문 완료', 'place'),
+                      const SizedBox(width: 6),
+                      _buildFilterChip('구매 완료', 'item'),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+
+          // 완료 기록 리스트
+          Expanded(
+            child: items.isEmpty
+                ? Center(
+                    child: Padding(
+                      padding: const EdgeInsets.all(28),
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            Icons.bookmark_border_rounded,
+                            size: 44,
+                            color: Colors.grey.shade400,
+                          ),
+                          const SizedBox(height: 12),
+                          Text(
+                            total == 0
+                                ? '아직 완료한 기록이 없어요\n홈에서 카드를 눌러 평가를 남겨보세요'
+                                : '선택한 조건에 맞는 기록이 없어요',
+                            textAlign: TextAlign.center,
+                            style: const TextStyle(
+                              fontSize: 14,
+                              color: Color(0xFF8B95A1),
+                              height: 1.5,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  )
+                : ListView.separated(
+                    padding: const EdgeInsets.fromLTRB(16, 12, 16, 28),
+                    itemCount: items.length,
+                    separatorBuilder: (_, _) => const SizedBox(height: 10),
+                    itemBuilder: (context, index) {
+                      return _buildRecordCard(items[index]);
+                    },
+                  ),
+          ),
+        ],
+      ),
     );
   }
 
@@ -180,201 +151,190 @@ class _ArchiveTabViewState extends State<ArchiveTabView> {
     return GestureDetector(
       onTap: () => setState(() => _filter = value),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14),
+        padding: const EdgeInsets.symmetric(horizontal: 13),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          color: isSelected ? const Color(0xFF111111) : Colors.grey.shade100,
+          color: isSelected
+              ? const Color(0xFF191F28)
+              : const Color(0xFFF2F4F6),
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-            color: isSelected ? const Color(0xFF111111) : Colors.grey.shade300,
-          ),
         ),
         child: Text(
           label,
           style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.bold,
-            color: isSelected ? Colors.white : Colors.black87,
+            fontSize: 13,
+            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+            color: isSelected ? Colors.white : const Color(0xFF4E5968),
           ),
         ),
       ),
     );
   }
 
-  Widget _buildStampCard(CurationItem item) {
+  Widget _buildRecordCard(CurationItem item) {
     final isGood = item.evaluation == 'good';
     final isPlace = item.type == ItemType.place;
 
-    return InkWell(
-      onTap: () => widget.onItemTap(item),
-      borderRadius: BorderRadius.circular(16),
-      child: Container(
-        padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: Colors.grey.shade200),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.03),
-              blurRadius: 8,
-              offset: const Offset(0, 3),
-            ),
-          ],
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            // 좌측 스탬프 배지
-            Transform.rotate(
-              angle: -0.08,
-              child: Container(
-                width: 64,
-                height: 64,
+    return Material(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: () => widget.onItemTap(item),
+        borderRadius: BorderRadius.circular(18),
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              // 깔끔한 원형/라운드 평가 아이콘
+              Container(
+                width: 44,
+                height: 44,
                 decoration: BoxDecoration(
                   color: isGood
-                      ? const Color(0xFF111111)
-                      : Colors.grey.shade200,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: isGood
-                        ? const Color(0xFFD9541E)
-                        : Colors.grey.shade400,
-                    width: 2,
-                  ),
+                      ? const Color(0xFFFFF0E6)
+                      : const Color(0xFFF2F4F6),
+                  borderRadius: BorderRadius.circular(12),
                 ),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    Text(
-                      isGood ? '👍' : '👎',
-                      style: const TextStyle(fontSize: 22),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      isGood ? '추천' : '아쉬움',
-                      style: TextStyle(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w800,
-                        color: isGood ? Colors.white : Colors.black87,
-                      ),
-                    ),
-                  ],
+                child: Icon(
+                  isGood
+                      ? Icons.thumb_up_rounded
+                      : Icons.thumb_down_alt_rounded,
+                  size: 20,
+                  color: isGood
+                      ? const Color(0xFFFF6F0F)
+                      : const Color(0xFF8B95A1),
                 ),
               ),
-            ),
-            const SizedBox(width: 14),
+              const SizedBox(width: 14),
 
-            // 우측 내용
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Row(
-                    children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 7,
-                          vertical: 2,
-                        ),
-                        decoration: BoxDecoration(
-                          color: const Color(0xFFF3EEE3),
-                          borderRadius: BorderRadius.circular(6),
-                        ),
-                        child: Text(
-                          isPlace
-                              ? '방문 완료 · ${item.region ?? "지역 미지정"}'
-                              : '구매 완료 · 온라인',
-                          style: const TextStyle(
-                            fontSize: 11,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Text(
+                          isGood ? '추천' : '아쉬움',
+                          style: TextStyle(
+                            fontSize: 12,
                             fontWeight: FontWeight.w700,
-                            color: Color(0xFF111111),
+                            color: isGood
+                                ? const Color(0xFFFF6F0F)
+                                : const Color(0xFF8B95A1),
                           ),
+                        ),
+                        const Text(
+                          ' · ',
+                          style: TextStyle(color: Color(0xFFB0B8C1)),
+                        ),
+                        Expanded(
+                          child: Text(
+                            isPlace
+                                ? '방문 완료 · ${item.displayLocation}'
+                                : '구매 완료 · 온라인',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: Color(0xFF8B95A1),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                    const SizedBox(height: 5),
+                    Text(
+                      item.title,
+                      style: const TextStyle(
+                        fontSize: 15.5,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF191F28),
+                      ),
+                    ),
+                    if (item.memoOrPrice.isNotEmpty) ...[
+                      const SizedBox(height: 4),
+                      Text(
+                        item.memoOrPrice,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 13.5,
+                          color: Color(0xFF4E5968),
                         ),
                       ),
                     ],
-                  ),
-                  const SizedBox(height: 6),
-                  Text(
-                    item.title,
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.bold,
-                      color: Colors.black,
-                    ),
-                  ),
-                  if (item.memoOrPrice.isNotEmpty) ...[
-                    const SizedBox(height: 4),
-                    Text(
-                      item.memoOrPrice,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 13,
-                        color: Colors.grey.shade700,
-                      ),
+                    const SizedBox(height: 10),
+                    Row(
+                      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                      children: [
+                        Expanded(
+                          child: Wrap(
+                            spacing: 6,
+                            runSpacing: 4,
+                            children: item.tags
+                                .map(
+                                  (t) => Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 7,
+                                      vertical: 2.5,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: const Color(0xFFF2F4F6),
+                                      borderRadius: BorderRadius.circular(6),
+                                    ),
+                                    child: Text(
+                                      t,
+                                      style: const TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w500,
+                                        color: Color(0xFF6B7684),
+                                      ),
+                                    ),
+                                  ),
+                                )
+                                .toList(),
+                          ),
+                        ),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            TextButton(
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 10,
+                                ),
+                                minimumSize: const Size(0, 32),
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                                foregroundColor: const Color(0xFF4E5968),
+                              ),
+                              onPressed: () => widget.onRestoreItem(item),
+                              child: const Text(
+                                '다시 꺼내기',
+                                style: TextStyle(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w600,
+                                ),
+                              ),
+                            ),
+                            IconButton(
+                              visualDensity: VisualDensity.compact,
+                              icon: const Icon(
+                                Icons.delete_outline_rounded,
+                                size: 19,
+                                color: Color(0xFFB0B8C1),
+                              ),
+                              onPressed: () => widget.onDeleteItem(item),
+                            ),
+                          ],
+                        ),
+                      ],
                     ),
                   ],
-                  const SizedBox(height: 8),
-                  Row(
-                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                    children: [
-                      Expanded(
-                        child: Wrap(
-                          spacing: 4,
-                          runSpacing: 4,
-                          children: item.tags
-                              .map(
-                                (t) => Text(
-                                  t,
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: Colors.grey.shade600,
-                                  ),
-                                ),
-                              )
-                              .toList(),
-                        ),
-                      ),
-                      Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          TextButton(
-                            style: TextButton.styleFrom(
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 8,
-                              ),
-                              minimumSize: const Size(0, 30),
-                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                            ),
-                            onPressed: () => widget.onRestoreItem(item),
-                            child: const Text(
-                              '다시 꺼내기',
-                              style: TextStyle(
-                                fontSize: 12,
-                                fontWeight: FontWeight.w600,
-                                color: Colors.black87,
-                              ),
-                            ),
-                          ),
-                          IconButton(
-                            visualDensity: VisualDensity.compact,
-                            icon: const Icon(
-                              Icons.delete_outline,
-                              size: 18,
-                              color: Colors.grey,
-                            ),
-                            onPressed: () => widget.onDeleteItem(item),
-                          ),
-                        ],
-                      ),
-                    ],
-                  ),
-                ],
+                ),
               ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

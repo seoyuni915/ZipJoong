@@ -84,15 +84,32 @@ void main() {
       _expectEqual(yt.label, 'YouTube', 'yt label');
       _expectEqual(web.label, 'Web', 'web fallback label');
     },
-    'main.dart와 home_screen.dart에 ZipJoong 에디토리얼 테마(#FAF8F4, #F3EEE3, #D9541E)가 적용되어 있다':
+    'main.dart와 home_screen.dart에 토스·당근 스타일 플랫 테마(#F2F4F6, #191F28, #FF6F0F)가 적용되어 있다':
         () {
           final mainSrc = File('lib/main.dart').readAsStringSync();
           final homeSrc = File('lib/screens/home_screen.dart').readAsStringSync();
-          _expectTrue(mainSrc.contains('0xFFFAF8F4'), 'warmCanvas');
-          _expectTrue(mainSrc.contains('0xFFD9541E'), 'accentOrange');
+          final archiveSrc = File(
+            'lib/screens/archive_tab_view.dart',
+          ).readAsStringSync();
+          _expectTrue(mainSrc.contains('0xFF191F28'), 'charcoal');
+          _expectTrue(mainSrc.contains('0xFFF2F4F6'), 'coolGray');
+          _expectTrue(mainSrc.contains('0xFFFF6F0F'), 'accentOrange');
           _expectTrue(
-            homeSrc.contains('CategoryVisualHelper.resolveCategory'),
-            'category visual helper wired',
+            !homeSrc.contains('CURATION'),
+            'no English CURATION badge',
+          );
+          _expectTrue(
+            !archiveSrc.contains('Transform.rotate'),
+            'no tilted stamp rotation',
+          );
+          final cafeStyle = CategoryVisualHelper.resolveCategory(
+            isPlace: true,
+            tags: ['#카페'],
+          );
+          _expectEqual(
+            cafeStyle.bgStartHex,
+            cafeStyle.bgEndHex,
+            'flat single-tone surface',
           );
         },
   };

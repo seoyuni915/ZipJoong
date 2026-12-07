@@ -172,24 +172,24 @@ class AppPresets {
     '제주': 'assets/maps/jeju.png',
   };
 
-  // '전국 시도.jpg' (997x1024) 이미지 위에서의 16개 시·도 배지 정확 위치 (Alignment: -1.0 ~ 1.0)
+  // '전국 시도' 이미지 위에서의 16개 시·도 배지 위치 (402x874 모바일 비율 겹침 방지 조정)
   static const Map<String, Alignment> regionBadgeAlignments = {
-    '서울': Alignment(-0.24, -0.55),
-    '인천': Alignment(-0.42, -0.53),
-    '경기': Alignment(-0.16, -0.42),
-    '강원': Alignment(0.18, -0.58),
-    '충남': Alignment(-0.32, -0.18),
-    '세종': Alignment(-0.15, -0.21),
-    '충북': Alignment(0.02, -0.24),
-    '대전': Alignment(-0.10, -0.10),
-    '경북': Alignment(0.32, -0.14),
-    '전북': Alignment(-0.22, 0.08),
-    '대구': Alignment(0.24, 0.06),
-    '울산': Alignment(0.46, 0.16),
+    '서울': Alignment(-0.18, -0.57),
+    '인천': Alignment(-0.58, -0.56),
+    '경기': Alignment(-0.08, -0.39),
+    '강원': Alignment(0.24, -0.56),
+    '충남': Alignment(-0.44, -0.18),
+    '세종': Alignment(-0.18, -0.25),
+    '충북': Alignment(0.08, -0.25),
+    '대전': Alignment(-0.08, -0.07),
+    '경북': Alignment(0.34, -0.14),
+    '전북': Alignment(-0.24, 0.08),
+    '대구': Alignment(0.26, 0.06),
+    '울산': Alignment(0.48, 0.16),
     '광주/전남': Alignment(-0.26, 0.36),
-    '경남': Alignment(0.12, 0.26),
-    '부산': Alignment(0.38, 0.32),
-    '제주': Alignment(-0.36, 0.85),
+    '경남': Alignment(0.12, 0.28),
+    '부산': Alignment(0.40, 0.33),
+    '제주': Alignment(-0.36, 0.77),
   };
 
   static const List<String> defaultPlaceTags = [

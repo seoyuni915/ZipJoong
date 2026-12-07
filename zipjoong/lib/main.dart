@@ -12,64 +12,64 @@ class ZipJoongApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const inkBlack = Color(0xFF111111);
-    const warmCanvas = Color(0xFFFAF8F4);
-    const warmBeige = Color(0xFFF3EEE3);
-    const accentOrange = Color(0xFFD9541E);
-    const borderBeige = Color(0xFFE5DDD0);
+    const charcoal = Color(0xFF191F28);
+    const coolGray = Color(0xFFF2F4F6);
+    const dividerGray = Color(0xFFE5E8EB);
+    const accentOrange = Color(0xFFFF6F0F);
 
     return MaterialApp(
       title: '집중 (ZipJoong)',
       debugShowCheckedModeBanner: false,
       theme: ThemeData(
         useMaterial3: true,
-        scaffoldBackgroundColor: warmCanvas,
+        scaffoldBackgroundColor: Colors.white,
         colorScheme: ColorScheme.fromSeed(
-          seedColor: inkBlack,
-          primary: inkBlack,
+          seedColor: accentOrange,
+          primary: charcoal,
           secondary: accentOrange,
           surface: Colors.white,
-          surfaceContainerHighest: warmBeige,
+          surfaceContainerHighest: coolGray,
         ),
         appBarTheme: const AppBarTheme(
-          backgroundColor: warmCanvas,
-          foregroundColor: inkBlack,
+          backgroundColor: Colors.white,
+          foregroundColor: charcoal,
           elevation: 0,
           scrolledUnderElevation: 0,
           centerTitle: false,
         ),
         inputDecorationTheme: InputDecorationTheme(
           filled: true,
-          fillColor: const Color(0xFFF5F2EB),
+          fillColor: coolGray,
           border: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: borderBeige),
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide.none,
           ),
           enabledBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: borderBeige),
+            borderRadius: BorderRadius.circular(12),
+            borderSide: BorderSide.none,
           ),
           focusedBorder: OutlineInputBorder(
-            borderRadius: BorderRadius.circular(14),
-            borderSide: const BorderSide(color: inkBlack, width: 1.5),
+            borderRadius: BorderRadius.circular(12),
+            borderSide: const BorderSide(color: charcoal, width: 1.4),
           ),
-          labelStyle: TextStyle(color: Colors.grey.shade700, fontSize: 13.5),
+          hintStyle: const TextStyle(color: Color(0xFF8B95A1), fontSize: 14),
+          labelStyle: const TextStyle(color: Color(0xFF4E5968), fontSize: 13.5),
         ),
         chipTheme: ChipThemeData(
-          backgroundColor: const Color(0xFFF5F2EB),
-          selectedColor: inkBlack,
+          backgroundColor: coolGray,
+          selectedColor: charcoal,
           labelStyle: const TextStyle(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w600,
-            color: inkBlack,
+            fontSize: 13,
+            fontWeight: FontWeight.w500,
+            color: Color(0xFF4E5968),
           ),
           secondaryLabelStyle: const TextStyle(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w700,
+            fontSize: 13,
+            fontWeight: FontWeight.w600,
             color: Colors.white,
           ),
           checkmarkColor: Colors.white,
-          side: const BorderSide(color: borderBeige),
+          side: BorderSide.none,
           shape: RoundedRectangleBorder(
             borderRadius: BorderRadius.circular(20),
           ),
@@ -77,32 +77,32 @@ class ZipJoongApp extends StatelessWidget {
         elevatedButtonTheme: ElevatedButtonThemeData(
           style: ElevatedButton.styleFrom(
             elevation: 0,
-            backgroundColor: inkBlack,
+            backgroundColor: charcoal,
             foregroundColor: Colors.white,
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(12),
             ),
           ),
         ),
         outlinedButtonTheme: OutlinedButtonThemeData(
           style: OutlinedButton.styleFrom(
-            foregroundColor: inkBlack,
-            side: const BorderSide(color: Color(0xFFD7CFC2)),
+            foregroundColor: charcoal,
+            side: const BorderSide(color: dividerGray),
             shape: RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(14),
+              borderRadius: BorderRadius.circular(12),
             ),
           ),
         ),
         snackBarTheme: SnackBarThemeData(
           behavior: SnackBarBehavior.floating,
-          backgroundColor: inkBlack,
+          backgroundColor: const Color(0xFF333D4B),
           contentTextStyle: const TextStyle(
             color: Colors.white,
             fontSize: 13.5,
-            fontWeight: FontWeight.w600,
+            fontWeight: FontWeight.w500,
           ),
           shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
+            borderRadius: BorderRadius.circular(12),
           ),
         ),
       ),

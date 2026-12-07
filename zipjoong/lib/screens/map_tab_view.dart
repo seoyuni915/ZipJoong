@@ -246,7 +246,7 @@ class _MapTabViewState extends State<MapTabView>
 
     if (_sheetController.isAttached) {
       _sheetController.animateTo(
-        expandSheet ? 0.45 : 0.28,
+        expandSheet ? 0.48 : 0.34,
         duration: const Duration(milliseconds: 280),
         curve: Curves.easeOutCubic,
       );
@@ -296,7 +296,7 @@ class _MapTabViewState extends State<MapTabView>
       children: [
         // ==================== [1. 배경: 지도 캔버스] ====================
         Positioned.fill(
-          bottom: MediaQuery.of(context).size.height * 0.22,
+          bottom: MediaQuery.of(context).size.height * 0.26,
           child: LayoutBuilder(
             builder: (context, constraints) {
               _mapViewportSize = Size(
@@ -304,7 +304,7 @@ class _MapTabViewState extends State<MapTabView>
                 constraints.maxHeight,
               );
               return Container(
-                color: Colors.black,
+                color: const Color(0xFFEFF3F8),
                 child: AnimatedSwitcher(
                   duration: const Duration(milliseconds: 300),
                   transitionBuilder:
@@ -436,9 +436,9 @@ class _MapTabViewState extends State<MapTabView>
                       if (_selectedSubRegion != null)
                         ElevatedButton(
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFFD9541E),
+                            backgroundColor: const Color(0xFFFF6F0F),
                             foregroundColor: Colors.white,
-                            elevation: 3,
+                            elevation: 2,
                             padding: const EdgeInsets.symmetric(
                               horizontal: 12,
                               vertical: 8,
@@ -459,20 +459,26 @@ class _MapTabViewState extends State<MapTabView>
               else
                 Container(
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 14,
+                    horizontal: 13,
                     vertical: 8,
                   ),
                   decoration: BoxDecoration(
-                    color: Colors.black.withValues(alpha: 0.75),
+                    color: Colors.white.withValues(alpha: 0.96),
                     borderRadius: BorderRadius.circular(20),
-                    border: Border.all(color: Colors.white24),
+                    boxShadow: [
+                      BoxShadow(
+                        color: Colors.black.withValues(alpha: 0.08),
+                        blurRadius: 8,
+                        offset: const Offset(0, 2),
+                      ),
+                    ],
                   ),
                   child: Text(
-                    '🗺️ 저장 ${widget.placeItems.length}곳 · 🏆 $conqueredRegionTotal/16 정복',
+                    '저장 ${widget.placeItems.length}곳 · 정복 $conqueredRegionTotal/16',
                     style: const TextStyle(
-                      color: Colors.white,
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
+                      color: Color(0xFF191F28),
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w700,
                     ),
                   ),
                 ),
@@ -525,21 +531,23 @@ class _MapTabViewState extends State<MapTabView>
         // ==================== [3. 하단 슬라이드 시트 (드래그 및 제어 개선)] ====================
         DraggableScrollableSheet(
           controller: _sheetController,
-          initialChildSize: 0.28,
-          minChildSize: 0.18,
-          maxChildSize: 0.85,
+          initialChildSize: 0.34,
+          minChildSize: 0.22,
+          maxChildSize: 0.86,
           snap: true, // 에뮬레이터/모바일 터치 드래그 감도를 높이기 위해 snap 활성화 및 스냅포인트 지정
-          snapSizes: const [0.28, 0.55, 0.85],
+          snapSizes: const [0.22, 0.34, 0.58, 0.86],
           builder: (context, scrollController) {
             return Container(
-              decoration: const BoxDecoration(
+              decoration: BoxDecoration(
                 color: Colors.white,
-                borderRadius: BorderRadius.vertical(top: Radius.circular(22)),
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(22),
+                ),
                 boxShadow: [
                   BoxShadow(
-                    color: Colors.black26,
-                    blurRadius: 12,
-                    offset: Offset(0, -3),
+                    color: Colors.black.withValues(alpha: 0.10),
+                    blurRadius: 14,
+                    offset: const Offset(0, -3),
                   ),
                 ],
               ),
@@ -590,13 +598,9 @@ class _MapTabViewState extends State<MapTabView>
                                           vertical: 3,
                                         ),
                                         decoration: BoxDecoration(
-                                          color: const Color(0xFFF3EEE3),
+                                          color: const Color(0xFFFFF0E6),
                                           borderRadius: BorderRadius.circular(
                                             10,
-                                          ),
-                                          border: Border.all(
-                                            color: const Color(0xFFD9541E),
-                                            width: 1,
                                           ),
                                         ),
                                         child: Text(
@@ -604,7 +608,7 @@ class _MapTabViewState extends State<MapTabView>
                                           style: const TextStyle(
                                             fontSize: 11,
                                             fontWeight: FontWeight.w800,
-                                            color: Color(0xFFD9541E),
+                                            color: Color(0xFFFF6F0F),
                                           ),
                                         ),
                                       ),
@@ -942,71 +946,83 @@ class _MapTabViewState extends State<MapTabView>
   Widget _buildMapBadge(String region, int count, {int visitedCount = 0}) {
     final bool hasItems = count > 0;
     final bool isConquered = visitedCount > 0;
-    return GestureDetector(
-      onTap: () => _selectRegion(region, expandSheet: true),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3.5),
-        decoration: BoxDecoration(
-          color: isConquered
-              ? const Color(0xFFD9541E)
-              : (hasItems
-                    ? const Color(0xFF1E1E1E)
-                    : Colors.white.withValues(alpha: 0.85)),
-          borderRadius: BorderRadius.circular(14),
-          border: Border.all(
-            color: isConquered
-                ? Colors.white
-                : (hasItems ? Colors.amberAccent : Colors.black38),
-            width: isConquered || hasItems ? 1.5 : 1.0,
+    final bool isHighlighted = isConquered || hasItems;
+
+    return Material(
+      type: MaterialType.transparency,
+      child: InkWell(
+        onTap: () => _selectRegion(region, expandSheet: true),
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: EdgeInsets.symmetric(
+            horizontal: isHighlighted ? 6.5 : 5,
+            vertical: isHighlighted ? 3 : 2,
           ),
-          boxShadow: [
-            if (isConquered || hasItems)
-              const BoxShadow(
-                color: Colors.black45,
-                blurRadius: 4,
-                offset: Offset(0, 2),
-              ),
-          ],
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (isConquered) ...[
-              const Icon(Icons.verified, size: 11, color: Colors.white),
-              const SizedBox(width: 2.5),
-            ],
-            Text(
-              region,
-              style: TextStyle(
-                fontSize: 10.5,
-                fontWeight: isConquered || hasItems
-                    ? FontWeight.w800
-                    : FontWeight.w600,
-                color: isConquered || hasItems ? Colors.white : Colors.black87,
-              ),
+          decoration: BoxDecoration(
+            color: isConquered
+                ? const Color(0xFFFF6F0F)
+                : (hasItems
+                      ? const Color(0xFF191F28)
+                      : Colors.white.withValues(alpha: 0.92)),
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: isHighlighted
+                  ? Colors.white
+                  : const Color(0xFFD1D6DB),
+              width: isHighlighted ? 1.2 : 0.8,
             ),
-            if (hasItems) ...[
-              const SizedBox(width: 3),
-              Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 4,
-                  vertical: 0.5,
+            boxShadow: [
+              BoxShadow(
+                color: Colors.black.withValues(alpha: isHighlighted ? 0.16 : 0.06),
+                blurRadius: isHighlighted ? 5 : 2,
+                offset: const Offset(0, 1.5),
+              ),
+            ],
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (isConquered) ...[
+                const Icon(Icons.verified, size: 10.5, color: Colors.white),
+                const SizedBox(width: 2),
+              ],
+              Text(
+                region,
+                style: TextStyle(
+                  fontSize: isHighlighted ? 10 : 9.5,
+                  fontWeight: isHighlighted
+                      ? FontWeight.w800
+                      : FontWeight.w600,
+                  color: isHighlighted
+                      ? Colors.white
+                      : const Color(0xFF4E5968),
                 ),
-                decoration: BoxDecoration(
-                  color: isConquered ? Colors.white : Colors.amberAccent,
-                  borderRadius: BorderRadius.circular(8),
-                ),
-                child: Text(
-                  '$count',
-                  style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w900,
-                    color: isConquered ? const Color(0xFFD9541E) : Colors.black,
+              ),
+              if (hasItems) ...[
+                const SizedBox(width: 3),
+                Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 4,
+                    vertical: 0.5,
+                  ),
+                  decoration: BoxDecoration(
+                    color: isConquered ? Colors.white : const Color(0xFFFF6F0F),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    '$count',
+                    style: TextStyle(
+                      fontSize: 9.5,
+                      fontWeight: FontWeight.w900,
+                      color: isConquered
+                          ? const Color(0xFFFF6F0F)
+                          : Colors.white,
+                    ),
                   ),
                 ),
-              ),
+              ],
             ],
-          ],
+          ),
         ),
       ),
     );
@@ -1018,28 +1034,26 @@ class _MapTabViewState extends State<MapTabView>
     bool hasItems = true,
     required VoidCallback onTap,
   }) {
-    return GestureDetector(
-      onTap: onTap,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12),
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: isSelected
-              ? Colors.black
-              : (hasItems ? Colors.grey.shade200 : Colors.grey.shade100),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(
-            color: isSelected ? Colors.black : Colors.grey.shade300,
-          ),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 12,
-            fontWeight: isSelected ? FontWeight.bold : FontWeight.w500,
-            color: isSelected
-                ? Colors.white
-                : (hasItems ? Colors.black87 : Colors.grey.shade500),
+    return Material(
+      color: isSelected ? const Color(0xFF191F28) : const Color(0xFFF2F4F6),
+      borderRadius: BorderRadius.circular(18),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          alignment: Alignment.center,
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
+              color: isSelected
+                  ? Colors.white
+                  : (hasItems
+                        ? const Color(0xFF333D4B)
+                        : const Color(0xFF8B95A1)),
+            ),
           ),
         ),
       ),
