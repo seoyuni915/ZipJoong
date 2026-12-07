@@ -4,6 +4,7 @@ import '../models/curation_item.dart';
 
 class ArchiveTabView extends StatefulWidget {
   final List<CurationItem> archivedItems;
+  final String searchQuery;
   final ValueChanged<CurationItem> onItemTap;
   final ValueChanged<CurationItem> onRestoreItem;
   final ValueChanged<CurationItem> onDeleteItem;
@@ -11,6 +12,7 @@ class ArchiveTabView extends StatefulWidget {
   const ArchiveTabView({
     super.key,
     required this.archivedItems,
+    this.searchQuery = '',
     required this.onItemTap,
     required this.onRestoreItem,
     required this.onDeleteItem,
@@ -21,34 +23,50 @@ class ArchiveTabView extends StatefulWidget {
 }
 
 class _ArchiveTabViewState extends State<ArchiveTabView> {
-  String _filter = 'all';
+  // 홈 화면과 동일하게 장소(방문 완료) | 위시템(구매 완료) 1줄 밑줄 탭 분리
+  ItemType _archiveMode = ItemType.place;
+  String _evalFilter = 'all';
+
+  List<CurationItem> get _modeItems =>
+      widget.archivedItems.where((e) => e.type == _archiveMode).toList();
 
   List<CurationItem> get _filteredItems {
-    return widget.archivedItems.where((item) {
-      switch (_filter) {
-        case 'good':
-          return item.evaluation == 'good';
-        case 'bad':
-          return item.evaluation == 'bad';
-        case 'place':
-          return item.type == ItemType.place;
-        case 'item':
-          return item.type == ItemType.item;
-        default:
-          return true;
+    final q = widget.searchQuery.trim().toLowerCase();
+    return _modeItems.where((item) {
+      if (_evalFilter == 'good' && item.evaluation != 'good') return false;
+      if (_evalFilter == 'bad' && item.evaluation != 'bad') return false;
+      if (q.isNotEmpty) {
+        final match = item.title.toLowerCase().contains(q) ||
+            item.memoOrPrice.toLowerCase().contains(q) ||
+            (item.region ?? '').toLowerCase().contains(q) ||
+            (item.subRegion ?? '').toLowerCase().contains(q) ||
+            item.tags.any((t) => t.toLowerCase().contains(q));
+        if (!match) return false;
       }
+      return true;
     }).toList();
+  }
+
+  void _onArchiveModeChanged(ItemType mode) {
+    if (_archiveMode == mode) return;
+    setState(() {
+      _archiveMode = mode;
+      _evalFilter = 'all';
+    });
   }
 
   @override
   Widget build(BuildContext context) {
-    final total = widget.archivedItems.length;
-    final goodCount = widget.archivedItems
-        .where((e) => e.evaluation == 'good')
+    final isPlaceMode = _archiveMode == ItemType.place;
+    final placeCount = widget.archivedItems
+        .where((e) => e.type == ItemType.place)
         .length;
-    final badCount = widget.archivedItems
-        .where((e) => e.evaluation == 'bad')
+    final itemCount = widget.archivedItems
+        .where((e) => e.type == ItemType.item)
         .length;
+    final modeItems = _modeItems;
+    final goodCount = modeItems.where((e) => e.evaluation == 'good').length;
+    final badCount = modeItems.where((e) => e.evaluation == 'bad').length;
     final items = _filteredItems;
 
     return Container(
@@ -56,45 +74,141 @@ class _ArchiveTabViewState extends State<ArchiveTabView> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 상단 요약 + 필터 영역 (토스 스타일 플랫 화이트 헤더)
+          // 1. 홈과 동일한 1줄 밑줄 탭 (장소 | 위시템)
           Container(
             color: Colors.white,
-            padding: const EdgeInsets.fromLTRB(20, 12, 20, 14),
             child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Text(
-                  '완료한 기록 $total개',
-                  style: const TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.4,
-                    color: Color(0xFF191F28),
+                Container(
+                  decoration: const BoxDecoration(
+                    border: Border(
+                      bottom: BorderSide(color: Color(0xFFF2F4F6), width: 1),
+                    ),
                   ),
-                ),
-                const SizedBox(height: 4),
-                Text(
-                  '추천 $goodCount건 · 아쉬움 $badCount건',
-                  style: const TextStyle(
-                    fontSize: 13.5,
-                    color: Color(0xFF8B95A1),
-                  ),
-                ),
-                const SizedBox(height: 14),
-                SizedBox(
-                  height: 36,
-                  child: ListView(
-                    scrollDirection: Axis.horizontal,
+                  child: Row(
                     children: [
-                      _buildFilterChip('전체', 'all'),
-                      const SizedBox(width: 6),
-                      _buildFilterChip('추천', 'good'),
-                      const SizedBox(width: 6),
-                      _buildFilterChip('아쉬움', 'bad'),
-                      const SizedBox(width: 6),
-                      _buildFilterChip('방문 완료', 'place'),
-                      const SizedBox(width: 6),
-                      _buildFilterChip('구매 완료', 'item'),
+                      Expanded(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => _onArchiveModeChanged(ItemType.place),
+                          child: Container(
+                            height: 44,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              border: Border(
+                                bottom: BorderSide(
+                                  color: isPlaceMode
+                                      ? const Color(0xFF191F28)
+                                      : Colors.transparent,
+                                  width: 2.2,
+                                ),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  '장소',
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: isPlaceMode
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                    color: isPlaceMode
+                                        ? const Color(0xFF191F28)
+                                        : const Color(0xFF8B95A1),
+                                  ),
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  '$placeCount',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: isPlaceMode
+                                        ? const Color(0xFFFF6F0F)
+                                        : const Color(0xFFB0B8C1),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                      Expanded(
+                        child: GestureDetector(
+                          behavior: HitTestBehavior.opaque,
+                          onTap: () => _onArchiveModeChanged(ItemType.item),
+                          child: Container(
+                            height: 44,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              border: Border(
+                                bottom: BorderSide(
+                                  color: !isPlaceMode
+                                      ? const Color(0xFF191F28)
+                                      : Colors.transparent,
+                                  width: 2.2,
+                                ),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  '위시템',
+                                  style: TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: !isPlaceMode
+                                        ? FontWeight.w700
+                                        : FontWeight.w500,
+                                    color: !isPlaceMode
+                                        ? const Color(0xFF191F28)
+                                        : const Color(0xFF8B95A1),
+                                  ),
+                                ),
+                                const SizedBox(width: 5),
+                                Text(
+                                  '$itemCount',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                    color: !isPlaceMode
+                                        ? const Color(0xFFFF6F0F)
+                                        : const Color(0xFFB0B8C1),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+
+                // 2. 깔끔한 1줄 평가 필터 + 요약
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 10, 16, 12),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                    children: [
+                      Row(
+                        children: [
+                          _buildFilterChip('전체', 'all'),
+                          const SizedBox(width: 6),
+                          _buildFilterChip('추천', 'good'),
+                          const SizedBox(width: 6),
+                          _buildFilterChip('아쉬움', 'bad'),
+                        ],
+                      ),
+                      Text(
+                        '${isPlaceMode ? "방문" : "구매"} ${modeItems.length} · 추천 $goodCount · 아쉬움 $badCount',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          color: Color(0xFF8B95A1),
+                        ),
+                      ),
                     ],
                   ),
                 ),
@@ -112,14 +226,18 @@ class _ArchiveTabViewState extends State<ArchiveTabView> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
-                            Icons.bookmark_border_rounded,
+                            isPlaceMode
+                                ? Icons.place_outlined
+                                : Icons.shopping_bag_outlined,
                             size: 44,
                             color: Colors.grey.shade400,
                           ),
                           const SizedBox(height: 12),
                           Text(
-                            total == 0
-                                ? '아직 완료한 기록이 없어요\n홈에서 카드를 눌러 평가를 남겨보세요'
+                            modeItems.isEmpty
+                                ? (isPlaceMode
+                                      ? '아직 방문 완료한 장소가 없어요\n홈에서 장소를 눌러 평가를 남겨보세요'
+                                      : '아직 구매 완료한 위시템이 없어요\n홈 위시템에서 평가를 남겨보세요')
                                 : '선택한 조건에 맞는 기록이 없어요',
                             textAlign: TextAlign.center,
                             style: const TextStyle(
@@ -147,22 +265,23 @@ class _ArchiveTabViewState extends State<ArchiveTabView> {
   }
 
   Widget _buildFilterChip(String label, String value) {
-    final isSelected = _filter == value;
+    final isSelected = _evalFilter == value;
     return GestureDetector(
-      onTap: () => setState(() => _filter = value),
+      onTap: () => setState(() => _evalFilter = value),
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 13),
+        height: 30,
+        padding: const EdgeInsets.symmetric(horizontal: 11),
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: isSelected
               ? const Color(0xFF191F28)
               : const Color(0xFFF2F4F6),
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(15),
         ),
         child: Text(
           label,
           style: TextStyle(
-            fontSize: 13,
+            fontSize: 12.5,
             fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
             color: isSelected ? Colors.white : const Color(0xFF4E5968),
           ),

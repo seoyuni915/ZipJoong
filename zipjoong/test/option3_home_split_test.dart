@@ -35,9 +35,9 @@ void main() {
       _expectTrue(pickSrc.contains("_pickFilter == 'place' ? '위시템 뽑기' : '장소 뽑기'"), 'secondary wish toggle');
       _expectTrue(!pickSrc.contains("String _pickFilter = 'all';"), 'no mixed all default');
     },
-    'pubspec.yaml 버전이 1.3.0+4로 분리되어 있다': () {
+    'pubspec.yaml 버전이 1.4.0+5로 분리되어 있다': () {
       final pubspec = File('pubspec.yaml').readAsStringSync();
-      _expectTrue(pubspec.contains('version: 1.3.0+4'), 'v1.3.0+4 version');
+      _expectTrue(pubspec.contains('version: 1.4.0+5'), 'v1.4.0+5 version');
     },
   };
 

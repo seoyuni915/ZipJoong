@@ -1,18 +1,21 @@
 import 'package:flutter/material.dart';
 
 import '../models/curation_item.dart';
+import '../models/district_polygons.dart';
 import '../models/region_subdivisions.dart';
 import '../utils/map_zoom_helper.dart';
 
 class MapTabView extends StatefulWidget {
   final List<CurationItem> placeItems;
   final List<CurationItem> archivedPlaceItems;
+  final String searchQuery;
   final ValueChanged<CurationItem> onItemTap;
 
   const MapTabView({
     super.key,
     required this.placeItems,
     this.archivedPlaceItems = const [],
+    this.searchQuery = '',
     required this.onItemTap,
   });
 
@@ -27,10 +30,6 @@ class _MapTabViewState extends State<MapTabView>
 
   // 시·도 내 선택된 하위 구/시·군 (예: '광진구'). null이면 해당 시·도 전체
   String? _selectedSubRegion;
-
-  // 슬라이드 시트 내 검색어
-  String _sheetSearchQuery = '';
-  final TextEditingController _searchCtrl = TextEditingController();
 
   // 하단 슬라이드 시트 컨트롤러
   final DraggableScrollableController _sheetController =
@@ -120,7 +119,7 @@ class _MapTabViewState extends State<MapTabView>
     final px = _mapViewportSize.width / 2 + coord.x * (boxW / 2);
     final py = _mapViewportSize.height / 2 + coord.y * (boxH / 2);
 
-    const double focusScale = MapZoomHelper.doubleTapZoomScale;
+    const double focusScale = 1.55;
     final tx = _mapViewportSize.width / 2 - focusScale * px;
     final ty = _mapViewportSize.height / 2 - focusScale * py;
 
@@ -149,7 +148,6 @@ class _MapTabViewState extends State<MapTabView>
   @override
   void dispose() {
     _zoomAnimController.dispose();
-    _searchCtrl.dispose();
     _sheetController.dispose();
     _mapTransformController.dispose();
     super.dispose();
@@ -216,8 +214,8 @@ class _MapTabViewState extends State<MapTabView>
       if (_selectedSubRegion != null && item.subRegion != _selectedSubRegion) {
         return false;
       }
-      if (_sheetSearchQuery.trim().isNotEmpty) {
-        final q = _sheetSearchQuery.trim().toLowerCase();
+      if (widget.searchQuery.trim().isNotEmpty) {
+        final q = widget.searchQuery.trim().toLowerCase();
         final matchTitle = item.title.toLowerCase().contains(q);
         final matchMemo = item.memoOrPrice.toLowerCase().contains(q);
         final matchRegion = (item.region ?? '').toLowerCase().contains(q);
@@ -288,6 +286,10 @@ class _MapTabViewState extends State<MapTabView>
               AppPresets.nationalMapAsset);
     final subRegionList = RegionSubdivisions.getSubRegions(_selectedRegion);
     final subRegionCoords = RegionSubdivisions.getCoordinates(_selectedRegion);
+    final selectedSubPolygon = DistrictPolygons.getPolygon(
+      _selectedRegion,
+      _selectedSubRegion,
+    );
     final mapAspectRatio = RegionSubdivisions.getMapAspectRatio(
       _selectedRegion,
     );
@@ -360,29 +362,108 @@ class _MapTabViewState extends State<MapTabView>
                                       ),
                                     );
                                   })
-                                else if (subRegionCoords.isNotEmpty)
-                                  ...subRegionCoords.entries.map((entry) {
-                                    final subName = entry.key;
-                                    final coord = entry.value;
-                                    final count = subCounts[subName] ?? 0;
-                                    final visited =
-                                        visitedSubCounts[subName] ?? 0;
-                                    final isSelected =
-                                        _selectedSubRegion == subName;
-                                    final isDimmed =
-                                        _selectedSubRegion != null &&
-                                        !isSelected;
-                                    return Align(
-                                      alignment: Alignment(coord.x, coord.y),
-                                      child: _buildSubRegionBadge(
-                                        name: subName,
-                                        count: count,
-                                        visitedCount: visited,
-                                        isSelected: isSelected,
-                                        isDimmed: isDimmed,
+                                else if (subRegionCoords.isNotEmpty) ...[
+                                  // 선택되지 않은 구 배지 (스포트라이트 시 딤·블러 아래에 배치)
+                                  ...subRegionCoords.entries
+                                      .where(
+                                        (entry) =>
+                                            entry.key != _selectedSubRegion,
+                                      )
+                                      .map((entry) {
+                                        final subName = entry.key;
+                                        final coord = entry.value;
+                                        final count = subCounts[subName] ?? 0;
+                                        final visited =
+                                            visitedSubCounts[subName] ?? 0;
+                                        final isDimmed =
+                                            _selectedSubRegion != null;
+                                        return Align(
+                                          alignment: Alignment(
+                                            coord.x,
+                                            coord.y,
+                                          ),
+                                          child: _buildSubRegionBadge(
+                                            name: subName,
+                                            count: count,
+                                            visitedCount: visited,
+                                            isSelected: false,
+                                            isDimmed: isDimmed,
+                                          ),
+                                        );
+                                      }),
+
+                                  // 하위 구 선택 시 실제 지도 경계선 모양 그대로 강조 (나머지 영역은 깔끔하게 어둡게 처리)
+                                  if (_selectedSubRegion != null &&
+                                      subRegionCoords.containsKey(
+                                        _selectedSubRegion!,
+                                      )) ...[
+                                    Positioned.fill(
+                                      child: IgnorePointer(
+                                        child: ClipPath(
+                                          clipper: selectedSubPolygon != null
+                                              ? _DistrictPolygonHoleClipper(
+                                                  polygon: selectedSubPolygon,
+                                                )
+                                              : _SpotlightHoleClipper(
+                                                  alignment: Alignment(
+                                                    subRegionCoords[
+                                                            _selectedSubRegion!]!
+                                                        .x,
+                                                    subRegionCoords[
+                                                            _selectedSubRegion!]!
+                                                        .y,
+                                                  ),
+                                                  radiusFactor: 0.16,
+                                                ),
+                                          child: Container(
+                                            color: const Color(
+                                              0xFF191F28,
+                                            ).withValues(alpha: 0.48),
+                                          ),
+                                        ),
                                       ),
-                                    );
-                                  }),
+                                    ),
+                                    Positioned.fill(
+                                      child: IgnorePointer(
+                                        child: CustomPaint(
+                                          painter: selectedSubPolygon != null
+                                              ? _DistrictPolygonBorderPainter(
+                                                  polygon: selectedSubPolygon,
+                                                )
+                                              : _SpotlightRingPainter(
+                                                  alignment: Alignment(
+                                                    subRegionCoords[
+                                                            _selectedSubRegion!]!
+                                                        .x,
+                                                    subRegionCoords[
+                                                            _selectedSubRegion!]!
+                                                        .y,
+                                                  ),
+                                                  radiusFactor: 0.16,
+                                                ),
+                                        ),
+                                      ),
+                                    ),
+                                    // 선택된 구 배지는 스포트라이트 위에서 선명하게 표시
+                                    Align(
+                                      alignment: Alignment(
+                                        subRegionCoords[_selectedSubRegion!]!.x,
+                                        subRegionCoords[_selectedSubRegion!]!.y,
+                                      ),
+                                      child: _buildSubRegionBadge(
+                                        name: _selectedSubRegion!,
+                                        count:
+                                            subCounts[_selectedSubRegion!] ?? 0,
+                                        visitedCount:
+                                            visitedSubCounts[
+                                                _selectedSubRegion!] ??
+                                            0,
+                                        isSelected: true,
+                                        isDimmed: false,
+                                      ),
+                                    ),
+                                  ],
+                                ],
                               ],
                             ),
                           ),
@@ -436,7 +517,7 @@ class _MapTabViewState extends State<MapTabView>
                       if (_selectedSubRegion != null)
                         ElevatedButton(
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFFFF6F0F),
+                            backgroundColor: const Color(0xFF191F28),
                             foregroundColor: Colors.white,
                             elevation: 2,
                             padding: const EdgeInsets.symmetric(
@@ -622,36 +703,6 @@ class _MapTabViewState extends State<MapTabView>
                                 ),
                             ],
                           ),
-                          const SizedBox(height: 6),
-                          TextField(
-                            controller: _searchCtrl,
-                            onChanged: (val) =>
-                                setState(() => _sheetSearchQuery = val),
-                            decoration: InputDecoration(
-                              hintText: '장소 이름, 구/시·군, 메모, #태그 검색...',
-                              prefixIcon: const Icon(Icons.search, size: 20),
-                              suffixIcon: _sheetSearchQuery.isNotEmpty
-                                  ? IconButton(
-                                      icon: const Icon(Icons.clear, size: 18),
-                                      onPressed: () {
-                                        _searchCtrl.clear();
-                                        setState(() => _sheetSearchQuery = '');
-                                      },
-                                    )
-                                  : null,
-                              filled: true,
-                              fillColor: Colors.grey.shade100,
-                              isDense: true,
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 10,
-                              ),
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide: BorderSide.none,
-                              ),
-                            ),
-                          ),
                           const SizedBox(height: 10),
                           SizedBox(
                             height: 36,
@@ -812,42 +863,36 @@ class _MapTabViewState extends State<MapTabView>
         opacity: isDimmed ? 0.30 : 1.0,
         child: AnimatedScale(
           duration: const Duration(milliseconds: 220),
-          scale: isSelected ? 1.24 : 1.0,
+          scale: 1.0,
           child: AnimatedContainer(
             duration: const Duration(milliseconds: 220),
             padding: EdgeInsets.symmetric(
-              horizontal: isSelected ? 8 : 5.5,
-              vertical: isSelected ? 3.5 : 2.5,
+              horizontal: isSelected ? 6 : 5.5,
+              vertical: 2.5,
             ),
             decoration: BoxDecoration(
               color: isSelected
-                  ? const Color(0xFFD9541E)
+                  ? const Color(0xFF191F28)
                   : (hasItems || isConquered
-                        ? const Color(0xFF111111)
-                        : Colors.white.withValues(alpha: 0.88)),
-              borderRadius: BorderRadius.circular(12),
+                        ? const Color(0xFF333D4B)
+                        : Colors.white.withValues(alpha: 0.90)),
+              borderRadius: BorderRadius.circular(11),
               border: Border.all(
                 color: isSelected
                     ? Colors.white
                     : (isConquered
                           ? Colors.amberAccent
                           : (hasItems
-                                ? const Color(0xFFD9541E)
-                                : Colors.black45)),
-                width: isSelected ? 1.8 : (isConquered || hasItems ? 1.3 : 0.8),
+                                ? Colors.white70
+                                : const Color(0xFFD1D6DB))),
+                width: isSelected ? 1.2 : 0.8,
               ),
               boxShadow: [
-                if (isSelected)
+                if (isSelected || hasItems || isConquered)
                   BoxShadow(
-                    color: const Color(0xFFD9541E).withValues(alpha: 0.55),
-                    blurRadius: 10,
-                    spreadRadius: 1,
-                  )
-                else if (hasItems || isConquered)
-                  const BoxShadow(
-                    color: Colors.black45,
-                    blurRadius: 4,
-                    offset: Offset(0, 1.5),
+                    color: Colors.black.withValues(alpha: isSelected ? 0.24 : 0.14),
+                    blurRadius: isSelected ? 5 : 3,
+                    offset: const Offset(0, 1.5),
                   ),
               ],
             ),
@@ -855,23 +900,23 @@ class _MapTabViewState extends State<MapTabView>
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (isConquered) ...[
-                  Icon(
+                  const Icon(
                     Icons.verified,
-                    size: isSelected ? 11 : 10,
-                    color: isSelected ? Colors.white : Colors.amberAccent,
+                    size: 10,
+                    color: Colors.amberAccent,
                   ),
                   const SizedBox(width: 2),
                 ],
                 Text(
                   isSelected ? name : shortName,
                   style: TextStyle(
-                    fontSize: isSelected ? 10.5 : 9.5,
+                    fontSize: 9.5,
                     fontWeight: isSelected || hasItems || isConquered
                         ? FontWeight.w800
                         : FontWeight.w600,
                     color: isSelected || hasItems || isConquered
                         ? Colors.white
-                        : Colors.black87,
+                        : const Color(0xFF333D4B),
                   ),
                 ),
                 if (hasItems) ...[
@@ -882,17 +927,15 @@ class _MapTabViewState extends State<MapTabView>
                       vertical: 0.5,
                     ),
                     decoration: BoxDecoration(
-                      color: isSelected ? Colors.white : const Color(0xFFD9541E),
+                      color: const Color(0xFFFF6F0F),
                       borderRadius: BorderRadius.circular(6),
                     ),
                     child: Text(
                       '$count',
-                      style: TextStyle(
+                      style: const TextStyle(
                         fontSize: 8.5,
                         fontWeight: FontWeight.w900,
-                        color: isSelected
-                            ? const Color(0xFFD9541E)
-                            : Colors.white,
+                        color: Colors.white,
                       ),
                     ),
                   ),
@@ -1098,5 +1141,146 @@ class _MapTabViewState extends State<MapTabView>
         ),
       ),
     );
+  }
+}
+
+/// 선택한 구 주변만 원형 스포트라이트로 뚫어 나머지를 어둡게/블러 처리하는 클리퍼
+class _SpotlightHoleClipper extends CustomClipper<Path> {
+  final Alignment alignment;
+  final double radiusFactor;
+
+  const _SpotlightHoleClipper({
+    required this.alignment,
+    required this.radiusFactor,
+  });
+
+  @override
+  Path getClip(Size size) {
+    final center = alignment.alongSize(size);
+    final radius = size.shortestSide * radiusFactor;
+    return Path()
+      ..fillType = PathFillType.evenOdd
+      ..addRect(Rect.fromLTWH(0, 0, size.width, size.height))
+      ..addOval(Rect.fromCircle(center: center, radius: radius));
+  }
+
+  @override
+  bool shouldReclip(covariant _SpotlightHoleClipper oldClipper) {
+    return oldClipper.alignment != alignment ||
+        oldClipper.radiusFactor != radiusFactor;
+  }
+}
+
+/// 스포트라이트 외곽을 부드럽게 감싸는 오렌지 링 페인터
+class _SpotlightRingPainter extends CustomPainter {
+  final Alignment alignment;
+  final double radiusFactor;
+
+  const _SpotlightRingPainter({
+    required this.alignment,
+    required this.radiusFactor,
+  });
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final center = alignment.alongSize(size);
+    final radius = size.shortestSide * radiusFactor;
+
+    final haloPaint = Paint()
+      ..shader = RadialGradient(
+        colors: [
+          Colors.transparent,
+          const Color(0xFFFF6F0F).withValues(alpha: 0.14),
+          const Color(0xFFFF6F0F).withValues(alpha: 0.0),
+        ],
+        stops: const [0.72, 0.96, 1.0],
+      ).createShader(Rect.fromCircle(center: center, radius: radius * 1.15));
+    canvas.drawCircle(center, radius * 1.15, haloPaint);
+
+    final borderPaint = Paint()
+      ..color = const Color(0xFFFF6F0F).withValues(alpha: 0.72)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 2.0;
+    canvas.drawCircle(center, radius, borderPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _SpotlightRingPainter oldDelegate) {
+    return oldDelegate.alignment != alignment ||
+        oldDelegate.radiusFactor != radiusFactor;
+  }
+}
+
+/// 선택한 구의 실제 행정경계선 폴리곤만 구멍 뚫어 나머지를 어둡게/블러 처리하는 클리퍼
+class _DistrictPolygonHoleClipper extends CustomClipper<Path> {
+  final List<({double x, double y})> polygon;
+
+  const _DistrictPolygonHoleClipper({required this.polygon});
+
+  @override
+  Path getClip(Size size) {
+    final path = Path()
+      ..fillType = PathFillType.evenOdd
+      ..addRect(Rect.fromLTWH(0, 0, size.width, size.height));
+
+    if (polygon.length >= 3) {
+      final districtPath = Path()
+        ..moveTo(polygon.first.x * size.width, polygon.first.y * size.height);
+      for (int i = 1; i < polygon.length; i++) {
+        districtPath.lineTo(
+          polygon[i].x * size.width,
+          polygon[i].y * size.height,
+        );
+      }
+      districtPath.close();
+      path.addPath(districtPath, Offset.zero);
+    }
+    return path;
+  }
+
+  @override
+  bool shouldReclip(covariant _DistrictPolygonHoleClipper oldClipper) {
+    return oldClipper.polygon != polygon;
+  }
+}
+
+/// 선택한 구의 실제 행정경계선 모양대로 오렌지 테두리 + 은은한 하이라이트를 그리는 페인터
+class _DistrictPolygonBorderPainter extends CustomPainter {
+  final List<({double x, double y})> polygon;
+
+  const _DistrictPolygonBorderPainter({required this.polygon});
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (polygon.length < 3) return;
+
+    final districtPath = Path()
+      ..moveTo(polygon.first.x * size.width, polygon.first.y * size.height);
+    for (int i = 1; i < polygon.length; i++) {
+      districtPath.lineTo(
+        polygon[i].x * size.width,
+        polygon[i].y * size.height,
+      );
+    }
+    districtPath.close();
+
+    // 선택 구 내부를 은은하게 밝혀 주변 어두운 지도와 자연스럽게 대비
+    final fillPaint = Paint()
+      ..color = Colors.white.withValues(alpha: 0.28)
+      ..style = PaintingStyle.fill;
+    canvas.drawPath(districtPath, fillPaint);
+
+    // 실제 행정경계선 모양의 깔끔한 차콜 실선 테두리
+    final borderPaint = Paint()
+      ..color = const Color(0xFF191F28)
+      ..style = PaintingStyle.stroke
+      ..strokeWidth = 1.8
+      ..strokeJoin = StrokeJoin.round;
+    canvas.drawPath(districtPath, borderPaint);
+  }
+
+  @override
+  bool shouldRepaint(covariant _DistrictPolygonBorderPainter oldDelegate) {
+    return oldDelegate.polygon != polygon;
   }
 }

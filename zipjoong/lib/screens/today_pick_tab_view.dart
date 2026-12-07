@@ -6,11 +6,13 @@ import '../models/curation_item.dart';
 
 class TodayPickTabView extends StatefulWidget {
   final List<CurationItem> activeItems;
+  final String searchQuery;
   final ValueChanged<CurationItem> onItemTap;
 
   const TodayPickTabView({
     super.key,
     required this.activeItems,
+    this.searchQuery = '',
     required this.onItemTap,
   });
 
@@ -27,8 +29,19 @@ class _TodayPickTabViewState extends State<TodayPickTabView> {
   String? _pickedItemId;
   int _pickRollCount = 0;
 
+  bool _matchesQuery(CurationItem item) {
+    final q = widget.searchQuery.trim().toLowerCase();
+    if (q.isEmpty) return true;
+    return item.title.toLowerCase().contains(q) ||
+        item.memoOrPrice.toLowerCase().contains(q) ||
+        (item.region ?? '').toLowerCase().contains(q) ||
+        (item.subRegion ?? '').toLowerCase().contains(q) ||
+        item.tags.any((t) => t.toLowerCase().contains(q));
+  }
+
   List<CurationItem> get _candidates {
     return widget.activeItems.where((item) {
+      if (!_matchesQuery(item)) return false;
       if (_pickFilter == 'place' && item.type != ItemType.place) return false;
       if (_pickFilter == 'item' && item.type != ItemType.item) return false;
       if (_pickFilter != 'item' &&
@@ -82,6 +95,7 @@ class _TodayPickTabViewState extends State<TodayPickTabView> {
     final Map<String, List<CurationItem>> grouped = {};
     for (final item in widget.activeItems) {
       if (item.type != ItemType.place || item.region == null) continue;
+      if (!_matchesQuery(item)) continue;
       grouped.putIfAbsent(item.region!, () => []).add(item);
     }
 
@@ -536,17 +550,38 @@ class _TodayPickTabViewState extends State<TodayPickTabView> {
           const SizedBox(height: 12),
           ...List.generate(spots.length, (index) {
             final spot = spots[index];
+            final isFirst = index == 0;
             final isLast = index == spots.length - 1;
-            return IntrinsicHeight(
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  SizedBox(
-                    width: 22,
-                    child: Column(
-                      children: [
-                        const SizedBox(height: 10),
-                        Container(
+            return Stack(
+              children: [
+                if (!isFirst)
+                  const Positioned(
+                    left: 10.25,
+                    top: 0,
+                    height: 12,
+                    child: SizedBox(
+                      width: 1.5,
+                      child: ColoredBox(color: Color(0xFFD1D6DB)),
+                    ),
+                  ),
+                if (!isLast)
+                  const Positioned(
+                    left: 10.25,
+                    top: 30,
+                    bottom: 0,
+                    child: SizedBox(
+                      width: 1.5,
+                      child: ColoredBox(color: Color(0xFFD1D6DB)),
+                    ),
+                  ),
+                Padding(
+                  padding: EdgeInsets.only(bottom: isLast ? 0 : 8),
+                  child: Row(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: Container(
                           width: 22,
                           height: 22,
                           alignment: Alignment.center,
@@ -563,72 +598,65 @@ class _TodayPickTabViewState extends State<TodayPickTabView> {
                             ),
                           ),
                         ),
-                        if (!isLast)
-                          Expanded(
-                            child: Container(
-                              width: 1.5,
-                              color: const Color(0xFFD1D6DB),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Padding(
-                      padding: EdgeInsets.only(bottom: isLast ? 0 : 8),
-                      child: Material(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(12),
-                        child: InkWell(
-                          onTap: () => widget.onItemTap(spot),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Material(
+                          color: Colors.white,
                           borderRadius: BorderRadius.circular(12),
-                          child: Padding(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 10,
-                            ),
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Text(
-                                  _courseStepLabel(spot, index),
-                                  style: const TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: Color(0xFFFF6F0F),
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  spot.title,
-                                  style: const TextStyle(
-                                    fontSize: 14.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: Color(0xFF191F28),
-                                  ),
-                                ),
-                                if (spot.memoOrPrice.isNotEmpty) ...[
-                                  const SizedBox(height: 2),
+                          child: InkWell(
+                            onTap: () => widget.onItemTap(spot),
+                            borderRadius: BorderRadius.circular(12),
+                            child: Padding(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
+                              ),
+                              child: Column(
+                                mainAxisSize: MainAxisSize.min,
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
                                   Text(
-                                    spot.memoOrPrice,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
+                                    _courseStepLabel(spot, index),
                                     style: const TextStyle(
-                                      fontSize: 12.5,
-                                      color: Color(0xFF8B95A1),
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFFFF6F0F),
                                     ),
                                   ),
+                                  const SizedBox(height: 2),
+                                  Text(
+                                    spot.title,
+                                    maxLines: 2,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: const TextStyle(
+                                      fontSize: 14.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: Color(0xFF191F28),
+                                    ),
+                                  ),
+                                  if (spot.memoOrPrice.isNotEmpty) ...[
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      spot.memoOrPrice,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 12.5,
+                                        color: Color(0xFF8B95A1),
+                                      ),
+                                    ),
+                                  ],
                                 ],
-                              ],
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
+                    ],
                   ),
-                ],
-              ),
+                ),
+              ],
             );
           }),
         ],

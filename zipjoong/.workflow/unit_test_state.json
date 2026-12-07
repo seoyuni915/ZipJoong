@@ -1,82 +1,78 @@
 {
-  "taskId": "feat-20261208-002",
-  "featureName": "안 3 적용: 장소 아카이빙 메인 + 위시템 1탭 분리 (v1.3.0)",
+  "taskId": "feat-20261208-008",
+  "featureName": "v1.4.0 최종 발표 버전 정리 (컴팩트 FAB 112x44 동기화, 전체 단위 테스트 50건 검증 및 릴리즈)",
   "currentStage": "VERIFIED",
   "stages": {
     "SPEC_CONFIRMED": {
       "status": "completed",
       "acceptanceCriteria": [
-        "홈 탭 상단 앱바에서 장소(메인)와 위시템(서브, 개수 배지 포함)을 1탭으로 전환할 수 있으며 기본 진입은 장소 피드다",
-        "홈 장소 모드에서는 1단 지역 필터(전체·저장된 시·도) + 2단 장소 태그 필터가 동작하고 FAB가 '+ 장소 추가'(장소 기본 선택)로 동작한다",
-        "홈 위시템 모드에서는 상단에 총 위시템 예정 예산 요약 바가 표시되고 물건 태그 필터와 '+ 위시템 추가'(물건 기본 선택) FAB가 동작한다",
-        "오늘의 픽 탭이 장소(오늘 어디 갈까? + 지역별 하루 코스)를 기본값으로 두고 위시템 뽑기 보조 전환을 제공한다",
-        "비홈 탭(지도·오늘의 픽·보관함·마이) 상단 앱바에 각 탭 타이틀이 깔끔하게 표시된다"
+        "pubspec.yaml 버전이 1.4.0+5로 갱신되고 flutter analyze lib/가 경고 0건으로 통과한다",
+        "컴팩트 FAB(112x44) 및 v1.4.0 버전을 포함한 전체 단위 테스트 11개 파일(50건)이 전원 통과한다",
+        "release/v1.4.0 브랜치 및 v1.4.0 태그가 GitHub 원격 저장소에 푸시된다"
       ],
-      "updatedAt": "2026-12-08T00:56:00+09:00"
+      "updatedAt": "2026-12-08T02:19:30+09:00"
     },
     "IMPLEMENTED": {
       "status": "completed",
       "modifiedFiles": [
         "pubspec.yaml",
-        "lib/screens/home_screen.dart",
-        "lib/screens/today_pick_tab_view.dart"
+        "lib/screens/home_screen.dart"
       ],
       "analyzePassed": true,
-      "updatedAt": "2026-12-08T01:00:00+09:00"
+      "updatedAt": "2026-12-08T02:20:00+09:00"
     },
     "TEST_WRITTEN": {
       "status": "completed",
       "testFiles": [
+        "test/mobile_layout_fixes_test.dart",
         "test/option3_home_split_test.dart"
       ],
       "testCases": [
-        "홈 화면이 장소 메인(ItemType.place 기본)과 상단 위시템 1탭 전환 구조를 사용한다",
-        "홈 장소 모드는 1단 지역 필터와 + 장소 추가 FAB를, 위시템 모드는 예산 요약 바와 + 위시템 추가 FAB를 제공한다",
-        "오늘의 픽 탭이 장소 기본(place) 뽑기와 위시템 뽑기 보조 전환을 제공한다",
-        "pubspec.yaml 버전이 1.3.0+4로 분리되어 있다"
+        "컴팩트 동일 크기 FAB(112x44) 및 마이 제외 전 탭 통합 검색이 적용되어 있다",
+        "pubspec.yaml 버전이 1.4.0+5로 분리되어 있다"
       ],
-      "updatedAt": "2026-12-08T01:01:00+09:00"
+      "updatedAt": "2026-12-08T02:20:30+09:00"
     },
     "TEST_EXECUTED": {
       "status": "passed",
-      "command": "dart run test/option3_home_split_test.dart (+ 전체 단위 테스트 9개 파일)",
+      "command": "dart run test/district_polygon_and_header_test.dart (+ 전체 단위 테스트 11개 파일)",
       "exitCode": 0,
-      "passedCount": 39,
+      "passedCount": 50,
       "failedCount": 0,
-      "updatedAt": "2026-12-08T01:02:00+09:00"
+      "updatedAt": "2026-12-08T02:21:00+09:00"
     },
     "VERIFIED": {
       "status": "verified",
       "verifiedFromStage": "TEST_EXECUTED",
-      "summary": "안 3(장소 메인 + 위시템 1탭 분리, v1.3.0) 구현 완료, flutter analyze 무결점 및 단위 테스트 9개 파일(39/39) 전원 통과 확인",
-      "verifiedAt": "2026-12-08T01:02:20+09:00"
+      "summary": "v1.4.0 최종 발표 버전 검증 완료 (flutter analyze 무결점, 단위 테스트 11개 파일 50/50 전원 통과)",
+      "verifiedAt": "2026-12-08T02:21:20+09:00"
     }
   },
   "history": [
     {
       "stage": "SPEC_CONFIRMED",
       "status": "completed",
-      "timestamp": "2026-12-08T00:56:00+09:00"
+      "timestamp": "2026-12-08T02:19:30+09:00"
     },
     {
       "stage": "IMPLEMENTED",
       "status": "completed",
-      "timestamp": "2026-12-08T01:00:00+09:00"
+      "timestamp": "2026-12-08T02:20:00+09:00"
     },
     {
       "stage": "TEST_WRITTEN",
       "status": "completed",
-      "timestamp": "2026-12-08T01:01:00+09:00"
+      "timestamp": "2026-12-08T02:20:30+09:00"
     },
     {
       "stage": "TEST_EXECUTED",
       "status": "passed",
-      "timestamp": "2026-12-08T01:02:00+09:00"
+      "timestamp": "2026-12-08T02:21:00+09:00"
     },
     {
       "stage": "VERIFIED",
       "status": "verified",
-      "timestamp": "2026-12-08T01:02:20+09:00"
+      "timestamp": "2026-12-08T02:21:20+09:00"
     }
   ]
 }

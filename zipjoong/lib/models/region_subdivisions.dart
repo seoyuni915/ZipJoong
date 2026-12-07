@@ -311,10 +311,10 @@ class RegionSubdivisions {
     return subRegionCoordinates[region] ?? const {};
   }
 
-  /// 시·도 상세 지도 이미지의 가로/세로 비율 (배지 좌표 정밀 정렬용)
+  /// 시·도 상세 지도 이미지의 가로/세로 비율 (배지·폴리곤 경계선 1:1 정밀 정렬용)
   static double getMapAspectRatio(String? region) {
-    if (region == '서울') return 1.22;
-    if (region == '부산') return 1.07;
+    if (region == '서울') return 1800 / 1509;
+    if (region == '부산') return 1800 / 1721;
     return 997 / 1024;
   }
 }

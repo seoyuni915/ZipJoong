@@ -26,7 +26,7 @@ void main() {
         );
       }
       _expectTrue(
-        RegionSubdivisions.getMapAspectRatio('부산') == 1.07,
+        (RegionSubdivisions.getMapAspectRatio('부산') - (1800 / 1721)).abs() < 0.001,
         '부산 지도 비율 불일치',
       );
     },

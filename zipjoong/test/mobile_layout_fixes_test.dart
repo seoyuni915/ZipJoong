@@ -8,11 +8,15 @@ void _expectTrue(bool condition, String message) {
 
 void main() {
   final tests = <String, void Function()>{
-    '홈 화면 앱바 검색이 홈 탭 전용으로 제한되고 닫기 툴팁과 바텀시트 태그 대비가 적용되어 있다': () {
+    '홈 화면 앱바 검색이 마이페이지 제외 전 탭에 연동되고 닫기 툴팁·동일 크기 FAB·바텀시트 태그 대비가 적용되어 있다': () {
       final homeSrc = File(
         'lib/screens/home_screen.dart',
       ).readAsStringSync().replaceAll('\r\n', '\n');
-      _expectTrue(homeSrc.contains('final isHomeTab = _currentTabIndex == 0;'), 'home-only search');
+      _expectTrue(homeSrc.contains('final canSearch = _currentTabIndex != 4;'), 'search on all tabs except MyPage');
+      _expectTrue(homeSrc.contains('searchQuery: _currentTabIndex == 1 ? _searchQuery'), 'map search connected');
+      _expectTrue(homeSrc.contains('searchQuery: _currentTabIndex == 2 ? _searchQuery'), 'today pick search connected');
+      _expectTrue(homeSrc.contains('searchQuery: _currentTabIndex == 3 ? _searchQuery'), 'archive search connected');
+      _expectTrue(homeSrc.contains('width: 112,\n              height: 44,'), 'uniform compact FAB size for place/wish');
       _expectTrue(homeSrc.contains("showSearchBar ? '검색 닫기' : '검색'"), 'close search tooltip');
       _expectTrue(homeSrc.contains('showCheckmark: false'), 'no checkmark overlap on chips');
       _expectTrue(homeSrc.contains('color: isSelected\n                                          ? Colors.white'), 'selected FilterChip white text');
@@ -35,12 +39,13 @@ void main() {
       _expectTrue(!mySrc.contains('InputChip('), 'no disabled-looking InputChip');
       _expectTrue(mySrc.contains('return Chip('), 'active Chip for tag management');
     },
-    '오늘의 픽 타임라인에 IntrinsicHeight가 적용되고 보관함 태그가 칩 스타일로 통일되어 있다': () {
+    '오늘의 픽 타임라인이 오버플로우 없는 Positioned 연결선을 사용하고 보관함 태그가 칩 스타일로 통일되어 있다': () {
       final pickSrc = File('lib/screens/today_pick_tab_view.dart').readAsStringSync();
       final archiveSrc = File(
         'lib/screens/archive_tab_view.dart',
       ).readAsStringSync().replaceAll('\r\n', '\n');
-      _expectTrue(pickSrc.contains('IntrinsicHeight('), 'continuous timeline connector');
+      _expectTrue(!pickSrc.contains('IntrinsicHeight('), 'no overflowing IntrinsicHeight');
+      _expectTrue(pickSrc.contains('left: 10.25,'), 'continuous Positioned timeline connector');
       _expectTrue(archiveSrc.contains('color: const Color(0xFFF2F4F6),\n                                      borderRadius: BorderRadius.circular(6),'), 'archive pill tags');
     },
   };
