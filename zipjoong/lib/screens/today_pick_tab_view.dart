@@ -21,7 +21,8 @@ class TodayPickTabView extends StatefulWidget {
 class _TodayPickTabViewState extends State<TodayPickTabView> {
   final Random _random = Random();
 
-  String _pickFilter = 'all';
+  // 안 3: 장소 기본 뽑기 ('place' 메인 | 'item' 위시템 보조)
+  String _pickFilter = 'place';
   String _selectedRegion = '전체';
   String? _pickedItemId;
   int _pickRollCount = 0;
@@ -141,36 +142,68 @@ class _TodayPickTabViewState extends State<TodayPickTabView> {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Text(
-                  '오늘 어디 갈지 고민된다면',
-                  style: TextStyle(
-                    fontSize: 19,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: -0.4,
-                    color: Color(0xFF191F28),
-                  ),
-                ),
-                const SizedBox(height: 4),
-                const Text(
-                  '저장해둔 항목 중에서 랜덤으로 하나 골라드려요',
-                  style: TextStyle(fontSize: 13.5, color: Color(0xFF8B95A1)),
-                ),
-                const SizedBox(height: 16),
-
-                // 1차 필터
                 Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  crossAxisAlignment: CrossAxisAlignment.center,
                   children: [
-                    _buildFilterChip('전체', 'all'),
-                    const SizedBox(width: 6),
-                    _buildFilterChip('장소', 'place'),
-                    const SizedBox(width: 6),
-                    _buildFilterChip('물건', 'item'),
+                    Expanded(
+                      child: Text(
+                        _pickFilter == 'place'
+                            ? '오늘 어디 갈지 고민된다면'
+                            : '오늘 어떤 위시템을 볼까?',
+                        style: const TextStyle(
+                          fontSize: 19,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: -0.4,
+                          color: Color(0xFF191F28),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(width: 8),
+                    GestureDetector(
+                      onTap: () {
+                        setState(() {
+                          _pickFilter = _pickFilter == 'place'
+                              ? 'item'
+                              : 'place';
+                          _pickedItemId = null;
+                        });
+                      },
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 10,
+                          vertical: 5,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF2F4F6),
+                          borderRadius: BorderRadius.circular(14),
+                        ),
+                        child: Text(
+                          _pickFilter == 'place' ? '위시템 뽑기' : '장소 뽑기',
+                          style: const TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w600,
+                            color: Color(0xFF4E5968),
+                          ),
+                        ),
+                      ),
+                    ),
                   ],
                 ),
+                const SizedBox(height: 4),
+                Text(
+                  _pickFilter == 'place'
+                      ? '저장해둔 장소 중에서 랜덤으로 하나 골라드려요'
+                      : '담아둔 위시템 중에서 랜덤으로 하나 골라드려요',
+                  style: const TextStyle(
+                    fontSize: 13.5,
+                    color: Color(0xFF8B95A1),
+                  ),
+                ),
 
-                // 2차 지역 필터
-                if (_pickFilter != 'item' && availableRegions.length > 1) ...[
-                  const SizedBox(height: 8),
+                // 장소 모드 지역 필터
+                if (_pickFilter == 'place' && availableRegions.length > 1) ...[
+                  const SizedBox(height: 14),
                   SizedBox(
                     height: 32,
                     child: ListView.separated(
@@ -322,35 +355,6 @@ class _TodayPickTabViewState extends State<TodayPickTabView> {
             ),
           ),
         ],
-      ),
-    );
-  }
-
-  Widget _buildFilterChip(String label, String value) {
-    final isSelected = _pickFilter == value;
-    return GestureDetector(
-      onTap: () {
-        setState(() {
-          _pickFilter = value;
-          _pickedItemId = null;
-        });
-      },
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
-        decoration: BoxDecoration(
-          color: isSelected
-              ? const Color(0xFF191F28)
-              : const Color(0xFFF2F4F6),
-          borderRadius: BorderRadius.circular(20),
-        ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: 13,
-            fontWeight: isSelected ? FontWeight.w700 : FontWeight.w500,
-            color: isSelected ? Colors.white : const Color(0xFF4E5968),
-          ),
-        ),
       ),
     );
   }

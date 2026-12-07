@@ -24,10 +24,13 @@ class _HomeScreenState extends State<HomeScreen> {
   // 하단 5탭 현재 인덱스 (0: 홈, 1: 지도, 2: 오늘의 픽, 3: 보관함, 4: 마이페이지)
   int _currentTabIndex = 0;
 
-  // 홈 피드 1단 칩 필터 ('all' | 'place' | 'item')
-  String _selectedPrimaryFilter = 'all';
+  // 홈 피드 모드 (안 3: 장소 메인 + 위시템 1탭 분리)
+  ItemType _homeMode = ItemType.place;
 
-  // 홈 피드 2단 세부 태그 필터 ('전체' 또는 '#맛집' 등)
+  // 홈 장소 모드 1단 지역 필터 ('전체' 또는 '서울', '부산' 등)
+  String _selectedHomeRegion = '전체';
+
+  // 홈 피드 세부 태그 필터 ('전체' 또는 '#맛집' 등)
   String _selectedSecondaryTag = '전체';
 
   // 검색창 활성화 여부 및 검색어
@@ -143,17 +146,54 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // 현재 1단 선택에 따라 2단 칩 바에 보여줄 태그 목록 반환
-  List<String> get _currentAvailableTags {
-    if (_selectedPrimaryFilter == 'place') {
-      return ['전체', ..._placeTags];
-    } else if (_selectedPrimaryFilter == 'item') {
-      return ['전체', ..._itemTags];
-    } else {
-      // '전체'일 때는 장소+물건 태그 중복 제거 후 합산
-      final combined = <String>{'전체', ..._placeTags, ..._itemTags};
-      return combined.toList();
+  // 활성 위시템(물건) 목록 및 총 예산 계산
+  List<CurationItem> get _activeWishItems =>
+      _items.where((e) => !e.isArchived && e.type == ItemType.item).toList();
+
+  int get _totalWishBudget {
+    int sum = 0;
+    for (final item in _activeWishItems) {
+      final digitsOnly = item.memoOrPrice.replaceAll(RegExp(r'[^0-9]'), '');
+      if (digitsOnly.isNotEmpty) {
+        sum += int.tryParse(digitsOnly) ?? 0;
+      }
     }
+    return sum;
+  }
+
+  String _formatWon(int amount) {
+    final s = amount.toString();
+    final buffer = StringBuffer();
+    for (int i = 0; i < s.length; i++) {
+      if (i > 0 && (s.length - i) % 3 == 0) buffer.write(',');
+      buffer.write(s[i]);
+    }
+    return '${buffer.toString()}원';
+  }
+
+  // 현재 활성 장소에 존재하는 시·도 목록 (AppPresets.regions 순서 유지)
+  List<String> get _availableHomeRegions {
+    final existing = <String>{};
+    for (final item in _items) {
+      if (!item.isArchived &&
+          item.type == ItemType.place &&
+          item.region != null &&
+          item.region!.isNotEmpty) {
+        existing.add(item.region!);
+      }
+    }
+    final ordered = AppPresets.regions
+        .where((r) => existing.contains(r))
+        .toList();
+    return ['전체', ...ordered];
+  }
+
+  // 현재 홈 모드(장소 vs 위시템)에 맞는 세부 태그 목록 반환
+  List<String> get _currentAvailableTags {
+    if (_homeMode == ItemType.place) {
+      return ['전체', ..._placeTags];
+    }
+    return ['전체', ..._itemTags];
   }
 
   // 홈 탭에 표시할 필터링된 아이템 목록 (보관함 이동 항목 제외)
@@ -161,15 +201,19 @@ class _HomeScreenState extends State<HomeScreen> {
     return _items.where((item) {
       if (item.isArchived) return false;
 
-      // 1단 대분류 필터
-      if (_selectedPrimaryFilter == 'place' && item.type != ItemType.place) {
-        return false;
-      }
-      if (_selectedPrimaryFilter == 'item' && item.type != ItemType.item) {
+      // 홈 모드 필터 (장소 메인 vs 위시템 서브)
+      if (item.type != _homeMode) {
         return false;
       }
 
-      // 2단 세부 태그 필터
+      // 장소 모드 1단 지역 필터
+      if (_homeMode == ItemType.place &&
+          _selectedHomeRegion != '전체' &&
+          item.region != _selectedHomeRegion) {
+        return false;
+      }
+
+      // 세부 태그 필터
       if (_selectedSecondaryTag != '전체' &&
           !item.tags.contains(_selectedSecondaryTag)) {
         return false;
@@ -204,13 +248,14 @@ class _HomeScreenState extends State<HomeScreen> {
     return '${diff.inDays}일 전';
   }
 
-  // 1단 칩 변경 시 반응 (화면 밀림 없이 2단 태그만 갱신)
-  void _onPrimaryFilterChanged(String value) {
+  // 홈 상단 장소(메인) / 위시템(서브) 1탭 전환
+  void _onHomeModeChanged(ItemType mode) {
+    if (_homeMode == mode) return;
     setState(() {
-      _selectedPrimaryFilter = value;
-      // 바뀐 대분류에 현재 선택된 2단 태그가 없으면 '전체'로 리셋
-      if (!_currentAvailableTags.contains(_selectedSecondaryTag)) {
-        _selectedSecondaryTag = '전체';
+      _homeMode = mode;
+      _selectedSecondaryTag = '전체';
+      if (!_availableHomeRegions.contains(_selectedHomeRegion)) {
+        _selectedHomeRegion = '전체';
       }
     });
   }
@@ -387,16 +432,18 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
       floatingActionButton: _currentTabIndex == 0
           ? FloatingActionButton.extended(
-              onPressed: () => _openAddLinkBottomSheet(),
-              backgroundColor: const Color(0xFFFF6F0F),
+              onPressed: () => _openAddLinkBottomSheet(initialType: _homeMode),
+              backgroundColor: _homeMode == ItemType.place
+                  ? const Color(0xFFFF6F0F)
+                  : const Color(0xFF191F28),
               foregroundColor: Colors.white,
               elevation: 2,
               highlightElevation: 4,
               shape: const StadiumBorder(),
               icon: const Icon(Icons.add, size: 20),
-              label: const Text(
-                '링크 추가',
-                style: TextStyle(
+              label: Text(
+                _homeMode == ItemType.place ? '장소 추가' : '위시템 추가',
+                style: const TextStyle(
                   fontSize: 14.5,
                   fontWeight: FontWeight.w700,
                   letterSpacing: -0.2,
@@ -466,10 +513,13 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // 상단 앱바: 당근/토스 스타일 심플 헤더 (검색은 홈 탭 전용)
+  // 상단 앱바: 홈에서는 장소(메인) · 위시템(서브) 1탭 전환, 타 탭에서는 탭 타이틀 표시
   PreferredSizeWidget _buildAppBar() {
     final isHomeTab = _currentTabIndex == 0;
     final showSearchBar = isHomeTab && _isSearching;
+    final isPlaceMode = _homeMode == ItemType.place;
+    final wishCount = _activeWishItems.length;
+    const tabTitles = ['집중', '지도', '오늘의 픽', '보관함', '마이'];
 
     return AppBar(
       titleSpacing: 20,
@@ -485,8 +535,10 @@ class _HomeScreenState extends State<HomeScreen> {
               child: TextField(
                 autofocus: true,
                 style: const TextStyle(fontSize: 14.5, color: Color(0xFF191F28)),
-                decoration: const InputDecoration(
-                  hintText: '장소, 물건, 지역 검색',
+                decoration: InputDecoration(
+                  hintText: isPlaceMode
+                      ? '장소, 지역, 메모 검색'
+                      : '위시템, 가격, 메모 검색',
                   filled: false,
                   border: InputBorder.none,
                   enabledBorder: InputBorder.none,
@@ -497,15 +549,100 @@ class _HomeScreenState extends State<HomeScreen> {
                 onChanged: (val) => setState(() => _searchQuery = val),
               ),
             )
-          : const Text(
-              '집중',
-              style: TextStyle(
-                fontWeight: FontWeight.w800,
-                fontSize: 22,
-                letterSpacing: -0.6,
-                color: Color(0xFF191F28),
-              ),
-            ),
+          : (isHomeTab
+                ? Row(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.baseline,
+                    textBaseline: TextBaseline.alphabetic,
+                    children: [
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => _onHomeModeChanged(ItemType.place),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                '장소',
+                                style: TextStyle(
+                                  fontWeight: isPlaceMode
+                                      ? FontWeight.w800
+                                      : FontWeight.w600,
+                                  fontSize: isPlaceMode ? 22 : 17,
+                                  letterSpacing: -0.5,
+                                  color: isPlaceMode
+                                      ? const Color(0xFF191F28)
+                                      : const Color(0xFFB0B8C1),
+                                ),
+                              ),
+                              if (isPlaceMode)
+                                Container(
+                                  width: 5,
+                                  height: 5,
+                                  margin: const EdgeInsets.only(left: 2, top: 3),
+                                  decoration: const BoxDecoration(
+                                    color: Color(0xFFFF6F0F),
+                                    shape: BoxShape.circle,
+                                  ),
+                                ),
+                            ],
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 16),
+                      GestureDetector(
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => _onHomeModeChanged(ItemType.item),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(vertical: 4),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            crossAxisAlignment: CrossAxisAlignment.baseline,
+                            textBaseline: TextBaseline.alphabetic,
+                            children: [
+                              Text(
+                                '위시템',
+                                style: TextStyle(
+                                  fontWeight: !isPlaceMode
+                                      ? FontWeight.w800
+                                      : FontWeight.w600,
+                                  fontSize: !isPlaceMode ? 22 : 16,
+                                  letterSpacing: -0.4,
+                                  color: !isPlaceMode
+                                      ? const Color(0xFF191F28)
+                                      : const Color(0xFFB0B8C1),
+                                ),
+                              ),
+                              if (wishCount > 0) ...[
+                                const SizedBox(width: 4),
+                                Text(
+                                  '$wishCount',
+                                  style: TextStyle(
+                                    fontSize: 12.5,
+                                    fontWeight: FontWeight.w700,
+                                    color: !isPlaceMode
+                                        ? const Color(0xFFFF6F0F)
+                                        : const Color(0xFFB0B8C1),
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                      ),
+                    ],
+                  )
+                : Text(
+                    tabTitles[_currentTabIndex],
+                    style: const TextStyle(
+                      fontWeight: FontWeight.w800,
+                      fontSize: 21,
+                      letterSpacing: -0.5,
+                      color: Color(0xFF191F28),
+                    ),
+                  )),
       actions: [
         if (isHomeTab) ...[
           IconButton(
@@ -528,8 +665,13 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ==================== [Tab 1: 홈 화면 (당근 스타일 심플 2단 필터 + 리스트)] ====================
+  // ==================== [Tab 1: 홈 화면 (안 3: 장소 메인 + 위시템 1탭 분리)] ====================
   Widget _buildHomeTab() {
+    final isPlaceMode = _homeMode == ItemType.place;
+    final availableRegions = _availableHomeRegions;
+    if (!availableRegions.contains(_selectedHomeRegion)) {
+      _selectedHomeRegion = '전체';
+    }
     final items = _filteredHomeItems;
 
     return Container(
@@ -537,21 +679,90 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // 1단 대분류 칩 바
-          SizedBox(
-            height: 44,
-            child: ListView(
-              scrollDirection: Axis.horizontal,
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-              children: [
-                _buildPrimaryChip(label: '전체', value: 'all'),
-                const SizedBox(width: 8),
-                _buildPrimaryChip(label: '장소', value: 'place'),
-                const SizedBox(width: 8),
-                _buildPrimaryChip(label: '물건', value: 'item'),
-              ],
+          if (isPlaceMode) ...[
+            // 장소 메인: 1단 지역 필터 바
+            SizedBox(
+              height: 44,
+              child: ListView.separated(
+                scrollDirection: Axis.horizontal,
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 4,
+                ),
+                itemCount: availableRegions.length,
+                separatorBuilder: (_, _) => const SizedBox(width: 8),
+                itemBuilder: (context, index) {
+                  final region = availableRegions[index];
+                  return _buildRegionChip(
+                    label: region == '전체' ? '전 지역' : region,
+                    value: region,
+                  );
+                },
+              ),
             ),
-          ),
+          ] else ...[
+            // 위시템 서브: 상단 예정 예산 요약 바
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 16,
+                  vertical: 14,
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF2F4F6),
+                  borderRadius: BorderRadius.circular(16),
+                ),
+                child: Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        const Text(
+                          '사고 싶은 위시템 예산',
+                          style: TextStyle(
+                            fontSize: 12.5,
+                            color: Color(0xFF6B7684),
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          _totalWishBudget > 0
+                              ? _formatWon(_totalWishBudget)
+                              : '등록된 예산 없음',
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: -0.3,
+                            color: Color(0xFF191F28),
+                          ),
+                        ),
+                      ],
+                    ),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 10,
+                        vertical: 5,
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFFFF0E6),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Text(
+                        '${_activeWishItems.length}개 담김',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: Color(0xFFFF6F0F),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
 
           // 2단 세부 태그 칩 바
           SizedBox(
@@ -607,24 +818,30 @@ class _HomeScreenState extends State<HomeScreen> {
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Icon(
-                            Icons.inbox_rounded,
+                            isPlaceMode
+                                ? Icons.place_outlined
+                                : Icons.shopping_bag_outlined,
                             size: 44,
                             color: Colors.grey.shade300,
                           ),
                           const SizedBox(height: 12),
-                          const Text(
-                            '저장된 항목이 없어요',
-                            style: TextStyle(
+                          Text(
+                            isPlaceMode
+                                ? '저장된 장소가 없어요'
+                                : '담아둔 위시템이 없어요',
+                            style: const TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
                               color: Color(0xFF333D4B),
                             ),
                           ),
                           const SizedBox(height: 6),
-                          const Text(
-                            '아래 링크 추가 버튼으로\n가고 싶은 곳이나 사고 싶은 물건을 모아보세요',
+                          Text(
+                            isPlaceMode
+                                ? '아래 장소 추가 버튼으로\n가고 싶은 맛집이나 카페를 모아보세요'
+                                : '아래 위시템 추가 버튼으로\n사고 싶은 물건과 예산을 기록해 보세요',
                             textAlign: TextAlign.center,
-                            style: TextStyle(
+                            style: const TextStyle(
                               fontSize: 13.5,
                               height: 1.5,
                               color: Color(0xFF8B95A1),
@@ -654,17 +871,17 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // 1단 대분류 칩 위젯 (플랫)
-  Widget _buildPrimaryChip({
+  // 장소 모드 1단 지역 필터 칩 위젯 (플랫)
+  Widget _buildRegionChip({
     required String label,
     required String value,
   }) {
-    final isSelected = _selectedPrimaryFilter == value;
+    final isSelected = _selectedHomeRegion == value;
     return GestureDetector(
-      onTap: () => _onPrimaryFilterChanged(value),
+      onTap: () => setState(() => _selectedHomeRegion = value),
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(horizontal: 15),
+        padding: const EdgeInsets.symmetric(horizontal: 14),
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: isSelected
@@ -1136,11 +1353,12 @@ class _HomeScreenState extends State<HomeScreen> {
   // ==================== [+ 링크 추가 / 수정 / 외부 공유 수신 가변 입력 바텀시트] ====================
   void _openAddLinkBottomSheet({
     CurationItem? editingItem,
+    ItemType? initialType,
     String? sharedUrl,
     String? sharedTitle,
   }) {
     final bool isEditing = editingItem != null;
-    ItemType selectedType = editingItem?.type ?? ItemType.place;
+    ItemType selectedType = editingItem?.type ?? initialType ?? ItemType.place;
     final urlCtrl = TextEditingController(
       text: editingItem?.url ?? sharedUrl ?? '',
     );
@@ -1719,6 +1937,11 @@ class _HomeScreenState extends State<HomeScreen> {
 
                             setState(() {
                               _items.insert(0, newItem);
+                              _homeMode = selectedType;
+                              _selectedSecondaryTag = '전체';
+                              if (selectedType == ItemType.place) {
+                                _selectedHomeRegion = '전체';
+                              }
                             });
                             _persistItems();
                             Navigator.pop(ctx);
